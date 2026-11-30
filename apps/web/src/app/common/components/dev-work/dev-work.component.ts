@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { PlateImageDirective } from '@common/directives/plate-image/plate-image.directive';
@@ -7,11 +7,11 @@ import { WorldRevealDirective } from '@common/directives/world-reveal/world-reve
 import { ClientLogoComponent } from '@common/components/client-logo/client-logo.component';
 import { workCount, workPeriod } from '@common/utils/work-count/work-count';
 import { mediaSrcset, mediaUrl } from '@core/config/media-config/media.config';
-import { PROJECTS } from '@core/data/content/content.generated';
 import type { Project } from '@portfolio/shared-types';
 import { toolView } from '@core/data/tool-marks/tool-marks';
 import { InLocalePipe, inLocale } from '@core/i18n/in-locale.pipe';
 import { PATHS } from '@core/i18n/site-locale/site-locale';
+import { ContentStore } from '@core/stores/content/content.store';
 
 /** A card names this many tools; its page lists them all. */
 export const CARD_TOOLS = 6;
@@ -149,7 +149,8 @@ export class DevWorkComponent {
   readonly lineStart = input(0);
 
   readonly heading = input($localize`:@@work.heading:Réalisations`);
-  readonly projects = input<readonly Project[]>(PROJECTS);
+  /** The world's projects when unset. */
+  readonly projects = input<readonly Project[]>();
   /** The id of the project whose page this band closes, if it is one of the cards. */
   readonly current = input<string | null>(null);
   readonly columns = input<2 | 3>(2);
@@ -165,9 +166,11 @@ export class DevWorkComponent {
       ? '(min-width: 1352px) 308px, (min-width: 900px) calc(25vw - 30px), (min-width: 600px) calc(50vw - 28px), calc(100vw - 32px)'
       : '(min-width: 1352px) 474px, (min-width: 900px) calc(37.5vw - 33px), (min-width: 600px) calc(50vw - 28px), calc(100vw - 32px)',
   );
-  protected readonly count = computed(() => workCount(this.projects()));
+  private readonly content = inject(ContentStore);
+  private readonly shown = computed(() => this.projects() ?? this.content.projects());
+  protected readonly count = computed(() => workCount(this.shown()));
   protected readonly cards = computed(() =>
-    this.projects().map((project) => ({
+    this.shown().map((project) => ({
       ...project,
       period: workPeriod(project),
       roleLine: roleLine(project),

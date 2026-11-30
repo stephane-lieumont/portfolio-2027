@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 
 import { STACK, TOOLS } from '@core/data/content/content.generated';
 import { WORLD_PAGES } from '@core/data/world-content/world-content';
-import { stackOf, toolBySlug, toolView } from './tool-marks';
+import { toolView } from './tool-marks';
+
+const toolBySlug = (slug: string) => {
+  const tool = TOOLS.find((candidate) => candidate.slug === slug);
+  if (!tool) throw new Error(`no tool ${slug}`);
+  return tool;
+};
 
 const PUBLIC = join(process.cwd(), 'public');
 
@@ -41,20 +47,5 @@ describe('toolView', () => {
 
   it('shows a tool without a mark by its name alone', () => {
     expect(toolView(toolBySlug('csharp')).mask).toBeNull();
-  });
-});
-
-describe('toolBySlug', () => {
-  it('fails loudly on a tool the API does not serve', () => {
-    expect(() => toolBySlug('cobol')).toThrow(/no tool cobol/);
-  });
-});
-
-describe('stackOf', () => {
-  it('lists a world’s entries in their order, Angular first', () => {
-    const dev = stackOf('dev');
-    expect(dev[0]?.tool.slug).toBe('angular');
-    expect(dev.map((entry) => entry.position)).toEqual(dev.map((_, i) => i));
-    expect(stackOf('cgi').every((entry) => entry.domain === 'cgi')).toBe(true);
   });
 });

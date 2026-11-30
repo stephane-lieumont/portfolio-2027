@@ -96,11 +96,13 @@ describe('the English tree', () => {
     const previous = $localize.locale;
     $localize.locale = 'en';
     try {
-      const [{ shareTags }, { structuredData }, { pageRef }] = await Promise.all([
-        import('@core/services/page-metadata/page-metadata.service'),
-        import('@core/services/page-metadata/structured-data'),
-        import('@core/i18n/site-locale/site-locale'),
-      ]);
+      const [{ shareTags }, { structuredData }, { pageRef }, { PUBLISHED_CONTENT }] =
+        await Promise.all([
+          import('@core/services/page-metadata/page-metadata.service'),
+          import('@core/services/page-metadata/structured-data'),
+          import('@core/i18n/site-locale/site-locale'),
+          import('@core/stores/content/content.store'),
+        ]);
       const piece = pageRef('piece', 'living-room-night', 'en');
       const tags = shareTags(piece, 'x', 'x', null);
 
@@ -118,6 +120,8 @@ describe('the English tree', () => {
           description: null,
           name: 'x',
           role: 'x',
+          contact: PUBLISHED_CONTENT.contact,
+          settings: PUBLISHED_CONTENT.settings,
         }),
       ).toMatchObject({
         '@graph': [

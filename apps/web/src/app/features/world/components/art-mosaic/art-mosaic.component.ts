@@ -6,6 +6,7 @@ import {
   ElementRef,
   PLATFORM_ID,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -21,16 +22,15 @@ import { PlateImageDirective } from '@common/directives/plate-image/plate-image.
 import { WorldRevealDirective } from '@common/directives/world-reveal/world-reveal.directive';
 import { workCount } from '@common/utils/work-count/work-count';
 import { mediaSrcset, mediaUrl } from '@core/config/media-config/media.config';
-import { ARTWORKS } from '@core/data/content/content.generated';
 import { toolView } from '@core/data/tool-marks/tool-marks';
 import { inLocale } from '@core/i18n/in-locale.pipe';
 import { PATHS } from '@core/i18n/site-locale/site-locale';
 import { ReducedMotionService } from '@core/services/motion/reduced-motion/reduced-motion.service';
 import { RouteTransitionsService } from '@core/services/route-transitions/route-transitions.service';
+import { ContentStore } from '@core/stores/content/content.store';
 import {
   ArtViewerComponent,
   PLATE,
-  type ViewerPiece,
 } from '@features/world/components/art-viewer/art-viewer.component';
 import { mosaicLayout } from '@features/world/utils/mosaic-layout/mosaic-layout';
 
@@ -70,18 +70,40 @@ export class ArtMosaicComponent {
   private readonly viewer = viewChild.required(ArtViewerComponent);
   private readonly wall = viewChild.required<ElementRef<HTMLElement>>('wall');
 
-  protected readonly count = workCount(ARTWORKS);
-  private readonly layout = mosaicLayout(ARTWORKS.length);
-  protected readonly rows = this.layout.rows;
-  protected readonly pieces: readonly (ViewerPiece & {
-    readonly href: string;
-    readonly label: string;
-    readonly focus: string;
-    readonly area: string;
-    readonly wide: boolean;
-    readonly sizes: string;
-    readonly phoneRatio: number;
-  })[];
+  private readonly content = inject(ContentStore);
+  private readonly media = mediaUrl();
+  private readonly srcset = mediaSrcset();
+  protected readonly count = computed(() => workCount(this.content.artworks()));
+  private readonly layout = computed(() => mosaicLayout(this.content.artworks().length));
+  protected readonly rows = computed(() => this.layout().rows);
+  protected readonly pieces = computed(() => {
+    const layout = this.layout();
+    return this.content.artworks().map((artwork, i) => {
+      const slug = inLocale(artwork.slug);
+      const title = inLocale(artwork.title);
+      return {
+        slug,
+        title,
+        year: artwork.releasedAt.slice(0, 4),
+        alt: inLocale(artwork.image.alt),
+        src: this.media(artwork.image.key),
+        srcset: this.srcset(artwork.image.key, artwork.image.width),
+        tone: artwork.image.averageColor,
+        width: artwork.image.width,
+        height: artwork.image.height,
+        tools: artwork.software.map((tool) => toolView(tool)),
+        // A plain href, so it carries the tree's base (`/en/`) itself.
+        href: this.location.prepareExternalUrl(`${GALLERY_PATH}/${slug}`),
+        label: $localize`:@@mosaic.tileLabel:${title}:title: (${artwork.releasedAt.slice(0, 4)}:year:), agrandir`,
+        focus: `${(artwork.focal?.x ?? 0.5) * 100}% ${(artwork.focal?.y ?? 0.5) * 100}%`,
+        ...layout.tiles[i],
+        sizes: tileSizes(layout.tiles[i]),
+        // On a phone a full-width band takes its render's own ratio, held
+        // between 4:3 and 16:9: the near-square Immeuble lost 33% in a 16:9 band.
+        phoneRatio: Math.min(16 / 9, Math.max(4 / 3, artwork.image.width / artwork.image.height)),
+      };
+    });
+  });
 
   /** The piece in the address, if any. */
   private readonly slug = toSignal(
@@ -96,34 +118,6 @@ export class ArtMosaicComponent {
   private pushed = false;
 
   constructor() {
-    const media = mediaUrl();
-    const srcset = mediaSrcset();
-    this.pieces = ARTWORKS.map((artwork, i) => {
-      const slug = inLocale(artwork.slug);
-      const title = inLocale(artwork.title);
-      return {
-        slug,
-        title,
-        year: artwork.releasedAt.slice(0, 4),
-        alt: inLocale(artwork.image.alt),
-        src: media(artwork.image.key),
-        srcset: srcset(artwork.image.key, artwork.image.width),
-        tone: artwork.image.averageColor,
-        width: artwork.image.width,
-        height: artwork.image.height,
-        tools: artwork.software.map((tool) => toolView(tool)),
-        // A plain href, so it carries the tree's base (`/en/`) itself.
-        href: this.location.prepareExternalUrl(`${GALLERY_PATH}/${slug}`),
-        label: $localize`:@@mosaic.tileLabel:${title}:title: (${artwork.releasedAt.slice(0, 4)}:year:), agrandir`,
-        focus: `${(artwork.focal?.x ?? 0.5) * 100}% ${(artwork.focal?.y ?? 0.5) * 100}%`,
-        ...this.layout.tiles[i],
-        sizes: tileSizes(this.layout.tiles[i]),
-        // On a phone a full-width band takes its render's own ratio, held
-        // between 4:3 and 16:9: the near-square Immeuble lost 33% in a 16:9 band.
-        phoneRatio: Math.min(16 / 9, Math.max(4 / 3, artwork.image.width / artwork.image.height)),
-      };
-    });
-
     const platform = inject(PLATFORM_ID);
     if (isPlatformBrowser(platform)) {
       afterNextRender(() => this.ready.set(true));
@@ -131,7 +125,7 @@ export class ArtMosaicComponent {
     // A piece's own address opens on its render: the prerendered page asks for
     // it in the head, before the bundle that will show it has even arrived.
     const slug = this.slug();
-    const piece = this.pieces.find((p) => p.slug === slug);
+    const piece = this.pieces().find((p) => p.slug === slug);
     if (piece && isPlatformServer(platform)) {
       const document = inject(DOCUMENT);
       const link = document.createElement('link');
@@ -159,11 +153,11 @@ export class ArtMosaicComponent {
     event.preventDefault();
     if (!this.motion.reduced()) this.tileImage(index).style.viewTransitionName = PLATE;
     this.pushed = true;
-    void this.router.navigate([GALLERY_PATH, this.pieces[index].slug], { scroll: 'manual' });
+    void this.router.navigate([GALLERY_PATH, this.pieces()[index].slug], { scroll: 'manual' });
   }
 
   protected moved(index: number): void {
-    void this.router.navigate([GALLERY_PATH, this.pieces[index].slug], {
+    void this.router.navigate([GALLERY_PATH, this.pieces()[index].slug], {
       replaceUrl: true,
       scroll: 'manual',
     });
@@ -179,12 +173,12 @@ export class ArtMosaicComponent {
 
   private follow(slug: string | null): void {
     const viewer = this.viewer();
-    const index = slug === null ? -1 : this.pieces.findIndex((p) => p.slug === slug);
+    const index = slug === null ? -1 : this.pieces().findIndex((p) => p.slug === slug);
     if (index >= 0) {
       // The viewer stepped and the address caught up: nothing to do, and
       // above all nothing to restart — its cut is under way.
       if (viewer.isOpen && viewer.current === index) return;
-      for (let i = 0; i < this.pieces.length; i++) {
+      for (let i = 0; i < this.pieces().length; i++) {
         this.tileImage(i).style.viewTransitionName = '';
       }
       viewer.show(index);

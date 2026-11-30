@@ -1,4 +1,5 @@
-import { CONTACT_PAGE, SITE_SETTINGS } from '@core/data/world-content/world-content';
+import type { ContactPage, SiteSettings } from '@portfolio/shared-types';
+
 import { inLocale } from '@core/i18n/in-locale.pipe';
 import {
   type PageRef,
@@ -14,6 +15,8 @@ export interface PageFacts {
   readonly description: string | null;
   readonly name: string;
   readonly role: string;
+  readonly contact: ContactPage;
+  readonly settings: SiteSettings;
 }
 
 const PERSON_ID = `${SITE_ORIGIN}/#person`;
@@ -47,7 +50,7 @@ export function structuredData(page: PageFacts): object {
     return { '@context': 'https://schema.org', '@graph': [webPage, website] };
   }
 
-  const [locality, country] = inLocale(CONTACT_PAGE.portraitCaption).split(', ');
+  const [locality, country] = inLocale(page.contact.portraitCaption).split(', ');
   const person = {
     '@type': 'Person',
     '@id': PERSON_ID,
@@ -57,7 +60,7 @@ export function structuredData(page: PageFacts): object {
     // the same in both trees.
     url: `${SITE_ORIGIN}/`,
     address: { '@type': 'PostalAddress', addressLocality: locality, addressCountry: country },
-    sameAs: SITE_SETTINGS.socials.map((social) => social.url),
+    sameAs: page.settings.socials.map((social) => social.url),
   };
   return {
     '@context': 'https://schema.org',

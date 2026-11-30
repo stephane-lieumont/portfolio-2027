@@ -3,12 +3,12 @@
     <h2 id="work-title" i18n="@@work.heading">Réalisations</h2>
     <p class="work__count">
       <ng-container i18n="@@work.count"
-        ><b>{{ count.count }}</b> projets · {{ count.span }}</ng-container
+        ><b>{{ count().count }}</b> projets · {{ count().span }}</ng-container
       >
     </p>
   </div>
-  <ul #wall class="mosaic" role="list" [style.--rows]="rows">
-    @for (piece of pieces; track piece.slug) {
+  <ul #wall class="mosaic" role="list" [style.--rows]="rows()">
+    @for (piece of pieces(); track piece.slug) {
       <li
         class="tile plate enter-line"
         [style.--plate-tone]="piece.tone"
@@ -60,5 +60,5 @@
       </li>
     }
   </ul>
-  <app-art-viewer [pieces]="pieces" (moved)="moved($event)" (closing)="close()" />
+  <app-art-viewer [pieces]="pieces()" (moved)="moved($event)" (closing)="close()" />
 </section>

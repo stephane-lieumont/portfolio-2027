@@ -3,7 +3,7 @@
 @for (project of [project()]; track project.id) {
   <div class="wrap">
     <article aria-labelledby="fiche-title">
-      <app-project-hero [project]="project" [rank]="rank()" [total]="total" />
+      <app-project-hero [project]="project" [rank]="rank()" [total]="total()" />
 
       @if (project.logo; as logo) {
         <div class="fig">

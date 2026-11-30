@@ -30,6 +30,21 @@ accept the new secret first (Infra_vps-ovh PR #10), then the secrets go to
 GitHub, then a tag. The page only signs in and out: editing is the next PR
 (spec 04 §3b–§3c, ADR-0025, ADR-0026). The client shells are now hashed into
 the CSP and kept in the site image (they were excluded while never served).
+`pnpm dev` now loads the root `.env` into the API (it ran on defaults).
+
+**Content store (`refactor/content-store`, ADR-0026, 2026-11-30)** — the
+pages read projects, pieces, the Stack, the world pages, the contact page and
+the site settings through `ContentStore` (`core/stores/content/`), never from
+`content.generated.ts` or `world-content.ts`; a spec fails if a file under
+`common/`, `features/` or `layouts/` imports them again. Its content comes from
+the `SITE_CONTENT` token: the published build by default, which holds no
+draft. Nothing visible changed: the 62 prerendered pages and the sitemap are
+identical to `main`'s, hydration ids aside. **Still on the generated file**,
+on purpose until the edit-mode PR: the route table and prerender params
+(`app.routes*.ts`) and the FR/EN slug map (`site-locale.ts`), so a project
+that is not published has no route yet; and the social dock lives in the
+layout, outside any admin route, so the admin must provide `SITE_CONTENT` (and
+a `ContentStore`) where the dock can see it.
 
 **Legal notice (`feat/legal-notice`, issue #51, Stéphane's facts of
 2026-11-15)** — `/mentions-legales` and `/en/legal-notice`
