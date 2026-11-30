@@ -1,13 +1,27 @@
 import argon2 from 'argon2';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 
 import { generateTotpSecret, otpauthUri } from '../lib/totp/totp.ts';
 
 // Prints the three GitHub secrets of the admin account (ADR-0019). Nothing is
 // written to disk: the values go to GitHub, then a redeploy applies them.
-const rl = createInterface({ input: process.stdin, output: process.stdout });
+// The password is not echoed: readline writes every keystroke to its output,
+// so the output goes quiet while the password is typed.
+let typingPassword = false;
+const output = new Writable({
+  write(chunk: Buffer, _encoding, done) {
+    if (!typingPassword) process.stdout.write(chunk);
+    done();
+  },
+});
+const rl = createInterface({ input: process.stdin, output, terminal: true });
 const email = (await rl.question('Admin email: ')).trim().toLowerCase();
-const password = await rl.question('Admin password (16 characters at least): ');
+process.stdout.write('Admin password (16 characters at least, not shown): ');
+typingPassword = true;
+const password = await rl.question('');
+typingPassword = false;
+process.stdout.write('\n');
 rl.close();
 
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
