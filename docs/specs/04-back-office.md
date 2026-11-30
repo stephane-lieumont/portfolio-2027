@@ -79,7 +79,7 @@ Today (ADR-0004): one account from env vars, password hash changed by redeployin
 
 ## 5. Open questions for Stéphane
 
-1. Second factor: TOTP (authenticator app) or passkey?
+1. ~~Second factor: TOTP or passkey?~~ TOTP, credentials as GitHub secrets, `/admin`, no IP filter (Stéphane, 2026-11-30; ADR-0019 accepted). §4 is superseded by ADR-0019 where they differ.
 2. Rebuild on publish: acceptable to wait a few minutes before a change is live?
 3. ~~Move the world pages to the back office?~~ Their top content, yes, as plain fields (§1, #54); the contact copy later.
-4. Where does production run (the same server as today, Docker), and which CI deploys?
+4. ~~Where does production run?~~ The OVH VPS, GHCR images, deployed on a version tag (V1).
