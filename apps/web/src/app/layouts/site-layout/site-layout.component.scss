@@ -18,8 +18,8 @@
   // dock (50), blurred by their glass; only the sweep lifts it, as its own
   // view-transition group.
   z-index: 30;
-  padding-inline: max(16px, env(safe-area-inset-left, 0px))
-    max(16px, env(safe-area-inset-right, 0px));
+  padding-inline: max(var(--page-gutter), env(safe-area-inset-left, 0px))
+    max(var(--page-gutter), env(safe-area-inset-right, 0px));
   color: var(--world-ink);
   border-block-end: 1px solid color-mix(in srgb, var(--world-ink) 9%, transparent);
 }
@@ -235,8 +235,8 @@
   align-items: center;
   margin: 0;
   padding-block: var(--space-3) var(--dock-clearance);
-  padding-inline: max(16px, env(safe-area-inset-left, 0px))
-    max(16px, env(safe-area-inset-right, 0px));
+  padding-inline: max(var(--page-gutter), env(safe-area-inset-left, 0px))
+    max(var(--page-gutter), env(safe-area-inset-right, 0px));
   border-block-start: 1px solid color-mix(in srgb, var(--world-ink) 9%, transparent);
   color: var(--world-spine);
   font: 400 12px/1 var(--font-mono);

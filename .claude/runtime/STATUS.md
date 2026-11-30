@@ -462,7 +462,11 @@ its colour alone. A pixel-ratio change refits it as for the motes (unit-tested
 only: Chrome's DPR emulation fires neither the media query nor the observer). Below 64rem the copyright is a plain footer
 closing the page (Stéphane, 2026-11-30: on a phone the spine sat 3px from the
 cards, the gutter being 16px at every width): in the flow, a hairline above,
-padded by the dock's clearance so the dock never covers it. From 64rem the
+padded by the dock's clearance so the dock never covers it. From 64rem every page's side
+margin and the header's (`--page-gutter`) grow from 16px to 40px, so the spine
+has a lane of its own: text starts at 32px or more on every page, the spine's
+words end at 13px (the 3D mosaic stays full-bleed under it; its captions are
+inset by the gutter). The
 copyright spine (bottom-left, vertical) has no ground of its
 own and sits above everything (z-index 100, its own view-transition group,
 `pointer-events: none`): muted in the dev world, neutral 750 (#3a3633, 5.7:1)

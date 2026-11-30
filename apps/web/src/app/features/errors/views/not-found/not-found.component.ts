@@ -82,7 +82,7 @@ import { ButtonComponent } from '@shared/components/kit-ui/button/button.compone
       min-block-size: calc(100svh - 100px);
       max-inline-size: 82.5rem;
       margin-inline: auto;
-      padding: clamp(6rem, 12vw, 9rem) max(1rem, env(safe-area-inset-left, 0px)) 0;
+      padding: clamp(6rem, 12vw, 9rem) max(var(--page-gutter), env(safe-area-inset-left, 0px)) 0;
     }
 
     @media (min-width: 410px) {
