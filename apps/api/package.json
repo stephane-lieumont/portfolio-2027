@@ -16,7 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "node src/scripts/seed-content.ts",
-    "admin:hash": "tsx src/lib/hash-password.ts",
+    "admin:setup": "node src/scripts/admin-setup.ts",
     "media:seed": "node src/scripts/seed-media.ts",
     "media:derive": "node src/scripts/derive-media.ts",
     "media:public": "node src/scripts/derive-public-images.ts",

@@ -82,7 +82,7 @@ pnpm build:site                       # seeded throwaway API, then the web build
 pnpm --filter @portfolio/web build    # prerender from CONTENT_API_URL, then check every route
 pnpm --filter @portfolio/api db:seed  # load the content into DATABASE_FILE (idempotent)
 pnpm --filter @portfolio/api db:generate   # migration after a Drizzle schema change
-pnpm --filter @portfolio/api admin:hash    # argon2 hash of the admin password
+pnpm --filter @portfolio/api admin:setup   # the admin's GitHub secrets (email, argon2id hash, TOTP secret)
 ```
 
 ## What was ruled out

@@ -33,7 +33,7 @@ export default tseslint.config(
     // Command-line entry points. Their output *is* the interface — a seeding
     // script that reports nothing cannot be told apart from one that did
     // nothing. Everything else in the API logs through Fastify.
-    files: ['src/lib/hash-password.ts', 'src/scripts/**/*.ts'],
+    files: ['src/scripts/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
 );

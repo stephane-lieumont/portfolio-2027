@@ -9,6 +9,7 @@ import configPlugin from './plugins/config.ts';
 import dbPlugin from './plugins/db.ts';
 import mailerPlugin from './plugins/mailer.ts';
 import storagePlugin from './plugins/storage.ts';
+import adminSessionRoutes from './routes/admin-session.ts';
 import contactRoutes from './routes/contact.ts';
 import contentRoutes from './routes/content.ts';
 import healthRoutes from './routes/health.ts';
@@ -43,6 +44,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(healthRoutes);
   await app.register(contactRoutes);
   await app.register(contentRoutes);
+  await app.register(adminSessionRoutes);
 
   return app;
 }

@@ -23,9 +23,13 @@ const envSchema = z.object({
   /** Public origin served by nginx for reading media (see ADR-0003). */
   MEDIA_PUBLIC_URL: z.string().default('http://localhost:9000/portfolio-media'),
 
-  ADMIN_EMAIL: z.email().default('admin@localhost'),
+  ADMIN_EMAIL: z.email().default('admin@example.com'),
   ADMIN_PASSWORD_HASH: z.string().default(''),
-  SESSION_SECRET: z.string().min(32).default('dev-only-secret-change-me-32-chars-min'),
+  /** Base32, from `admin:setup`; empty in development disables the admin (ADR-0019). */
+  ADMIN_TOTP_SECRET: z
+    .string()
+    .regex(/^[A-Z2-7]*$/, 'base32, upper case, no padding')
+    .default(''),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
 
   /** Development defaults point at Mailpit (infra/docker-compose.yml); see ADR-0020. */
@@ -49,11 +53,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const config = parsed.data;
   if (config.NODE_ENV === 'production') {
-    if (!config.ADMIN_PASSWORD_HASH) {
-      throw new Error('ADMIN_PASSWORD_HASH is required in production.');
-    }
-    if (config.SESSION_SECRET.startsWith('dev-only-')) {
-      throw new Error('SESSION_SECRET must be set in production.');
+    if (!config.ADMIN_PASSWORD_HASH || config.ADMIN_TOTP_SECRET.length < 32) {
+      throw new Error('ADMIN_PASSWORD_HASH and ADMIN_TOTP_SECRET are required in production.');
     }
     if (!config.SMTP_PASSWORD || config.CONTACT_TO === 'contact@localhost') {
       throw new Error('SMTP_PASSWORD and CONTACT_TO are required in production.');
