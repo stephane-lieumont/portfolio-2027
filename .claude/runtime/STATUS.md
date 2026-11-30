@@ -1168,10 +1168,10 @@ The stack's marks need SVG logos (ADR-0012); the mockup used Simple Icons
 values ship as they are; each failure below was measured at the worst pixel
 on the production build (1440 and 390), and is to be fixed later.
 
-| Where                                                                       | Measured                                                                                                                                      | Requirement                                            |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Where                                                                                   | Measured                                                                                                                   | Requirement                                            |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Copyright spine over the 3D mosaic, from 64rem (it sits above everything, per Stéphane) | 1.00:1 over a dark render (5.70:1 on bare orange); dev world 5.26:1 at 1440. Below 64rem it is a footer on the bare ground | 4.5:1                                                  |
-| Inactive stack marks: icon at 50% opacity, 3D world                         | ≈2.9:1 (label stays 5.67:1)                                                                                                                   | 3:1 for graphics, if the icon is held to carry meaning |
+| Inactive stack marks: icon at 50% opacity, 3D world                                     | ≈2.9:1 (label stays 5.67:1)                                                                                                | 3:1 for graphics, if the icon is held to carry meaning |
 
 ## Decided, not built
 
@@ -1222,10 +1222,10 @@ live tokens.
 
 **Language switch, after review (2026-11-15).** The switcher shows the flag of
 the language it leads to (UK on French pages, France on English ones; Stéphane),
-drawn as a black-and-white print (Stéphane's references): near-black for the
-colours, the light ink for the white (the dev ink on the dark ground, neutral
-300 on the orange, `--world-flag`), a mid grey for France's red, a hairline
-of the ink around it,
+drawn as a one-tone silhouette in the copyright's grey (`--world-flag` =
+`--world-spine`: muted on the dark ground, neutral 750 on the orange; Stéphane,
+2026-11-30, the three-tone print stood out next to « Contact »): the white cut
+out, the colours in the grey, France's red at 55% inside a hairline outline,
 named « English version » / « Version française »; 26–45px wide, 34–36px tall,
 no header overflow 320–1440. Switching no longer flashes white or replays the
 page: the world's ground is inlined in the document head, a typed
