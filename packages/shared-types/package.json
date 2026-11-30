@@ -17,7 +17,8 @@
     "./contact": "./src/contact.ts",
     "./auth": "./src/auth.ts",
     "./admin": "./src/admin.ts",
-    "./legal": "./src/legal.ts"
+    "./legal": "./src/legal.ts",
+    "./legal-text": "./src/legal-text.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

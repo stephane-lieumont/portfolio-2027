@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { inlineRuns } from '@portfolio/shared-types/legal';
+import { inlineRuns } from '@portfolio/shared-types/legal-text';
 
 import { inLocale } from '@core/i18n/in-locale.pipe';
 import { SECTIONS, SITE_LOCALE } from '@core/i18n/site-locale/site-locale';
