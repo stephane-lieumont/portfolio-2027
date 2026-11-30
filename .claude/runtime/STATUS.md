@@ -32,6 +32,25 @@ GitHub, then a tag. The page only signs in and out: editing is the next PR
 the CSP and kept in the site image (they were excluded while never served).
 `pnpm dev` now loads the root `.env` into the API (it ran on defaults).
 
+**Edit mode — the prototype's look, and the pages (`feat/admin-drafts`,
+2026-12-01)** — the chrome is the prototype's (Stéphane: « je préférais
+comme c'était dans le proto »): admin bar on top, dark, pill buttons, orange
+« Publier le site », orange pencils shown on hover with their label on the
+left (dark on the 3D ground), « + Ajouter » in the works' heading, dark
+drawer under the bar. Pencils on the header's line, each world's hero
+(featured tools, role word and its accent letters, picked by clicking them),
+its presentation (lede, big sentence, 3–6 key figures) and its Stack (entries
+and their 2–6 « Maîtrise » points), and on the contact page's head. Lists
+reorder by the ⋮⋮ handle (drag or arrow keys, `SortableDirective`), mission
+steps included. The pages' content moved to the API: a `pages` table
+(world tops, settings with the new `roleLine`, contact; seeded once, then
+the back office's), page drafts and versions, the Stack published back into
+`stack` (the seed leaves it once the back office has published it),
+`GET /api/pages` read by content.mjs into content.generated.ts. The header
+line and the titles read `settings.roleLine` (the `@@site.role` string is
+gone); the hero's accents read `roleAccents`. `ContentStore.showDrafts()`
+lets edit mode show its drafts through the layout too.
+
 **Edit mode for the works (`feat/admin-drafts`, spec 04 §3b–§3c, 2026-11-30)**
 — signed in, `/admin` opens `/admin/developpeur` (and `/admin/graphisme-3d`,
 both trees): the world page itself, rendered from the drafts through
@@ -55,7 +74,7 @@ or carry unknown keys (`draftRefusals`, shared-types `admin.ts`); public
 routes serve published and visible works only. **The seed leaves the works
 alone once the back office has published one** (deploy.sh seeds on every
 deploy). **Not yet**: images and cropping (#55), creating a tool and its
-icon, the hero/intro/Stack/contact/legal/role line fields, the limits table
+icon, the legal notice, the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
 previewing a project page or an unpublished work's page, and the rebuild on
 publish (#56): until then a publication changes the database, and the

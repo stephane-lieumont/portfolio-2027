@@ -20,17 +20,39 @@ import { filter, map } from 'rxjs';
 
 import { SECTIONS, SITE_LOCALE } from '@core/i18n/site-locale/site-locale';
 import { AdminSessionService } from '@core/services/admin-session/admin-session.service';
+import { ContentStore } from '@core/stores/content/content.store';
 import {
   type DrawerTab,
   WorkDrawerComponent,
 } from '@features/admin/components/work-drawer/work-drawer.component';
 import { AdminContentStore } from '@features/admin/stores/admin-content/admin-content.store';
-import { decorateWorks, workState } from '@features/admin/utils/edit-overlay/edit-overlay';
+import { EditMarksComponent } from '@features/admin/components/edit-marks/edit-marks.component';
+import { PageDrawerComponent } from '@features/admin/components/page-drawer/page-drawer.component';
+import {
+  decorateSections,
+  decorateWorks,
+  workState,
+} from '@features/admin/utils/edit-overlay/edit-overlay';
+import {
+  type PageTarget,
+  type Section,
+  pageTitle,
+} from '@features/admin/utils/page-form/page-form';
 
 const DEV = SECTIONS.dev[SITE_LOCALE];
 const CGI = SECTIONS.cgi[SITE_LOCALE];
 
 /** A work's name in the admin, whatever is filled yet. */
+const PAGE_PARTS: readonly string[] = [
+  'hero',
+  'intro',
+  'stack',
+  'brand',
+  'contact',
+] satisfies Section[];
+const isSection = (value: string | undefined): value is Section =>
+  value !== undefined && PAGE_PARTS.includes(value);
+
 export function workTitle(work: AdminWork): string {
   const title = work.preview.title;
   return title.fr || title.en || (work.kind === 'dev' ? 'Projet sans titre' : 'Œuvre sans titre');
@@ -43,7 +65,7 @@ export function workTitle(work: AdminWork): string {
  */
 @Component({
   selector: 'app-admin-chrome',
-  imports: [RouterOutlet, RouterLink, WorkDrawerComponent],
+  imports: [RouterOutlet, RouterLink, WorkDrawerComponent, PageDrawerComponent, EditMarksComponent],
   templateUrl: './admin-chrome.component.html',
   styleUrl: './admin-chrome.component.scss',
   // The pencils are added to the public pages' own elements, which this
@@ -66,6 +88,7 @@ export class AdminChromeComponent {
     const editing = this.editing();
     return editing ? this.store.work(editing.id) : undefined;
   });
+  protected readonly editingPage = signal<PageTarget | null>(null);
   protected readonly publishing = signal(false);
   protected readonly confirmingDiscard = signal(false);
   protected readonly result = signal<PublishResult | null>(null);
@@ -93,13 +116,26 @@ export class AdminChromeComponent {
       ready: work.draft?.deleted === true || work.issues.length === 0,
     })),
   );
+  protected readonly pageRows = computed(() =>
+    this.store.pendingPages().map((page) => ({
+      page,
+      title: pageTitle(page.key),
+      state: page.issues.length > 0 ? `${page.issues.length} à compléter` : 'Prête',
+      ready: page.issues.length === 0,
+    })),
+  );
   protected readonly readyCount = computed(
-    () => this.pendingRows().filter((row) => row.ready).length,
+    () =>
+      this.pendingRows().filter((row) => row.ready).length +
+      this.pageRows().filter((row) => row.ready).length,
   );
   protected readonly workTitle = workTitle;
 
   constructor() {
     void this.store.load();
+    const content = inject(ContentStore);
+    content.showDrafts(this.store.content);
+    inject(DestroyRef).onDestroy(() => content.showDrafts(null));
     if (!this.route.firstChild?.routeConfig?.path) {
       void this.router.navigate([DEV], { relativeTo: this.route, replaceUrl: true });
     }
@@ -112,19 +148,39 @@ export class AdminChromeComponent {
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        decorateWorks(root, (id) => this.store.work(id));
+        decorateWorks(root, (id) => this.store.work(id), this.world());
+        // The header's line sits in the site's layout, outside this component.
+        decorateSections(this.document);
       });
     };
     const observer = new MutationObserver(decorate);
-    afterNextRender(() => observer.observe(root, { childList: true, subtree: true }));
+    afterNextRender(() => observer.observe(this.document.body, { childList: true, subtree: true }));
     effect(() => {
       this.store.works();
       decorate();
     });
 
     const click = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || !root.contains(event.target)) return;
+      if (!(event.target instanceof Element)) return;
       if (event.target.closest('dialog, .adm-bar')) return;
+      const part = event.target.closest<HTMLElement>('[data-edit]');
+      const section = part?.dataset['edit'];
+      if (
+        part &&
+        isSection(section) &&
+        (event.target.closest('.adm-pencil') || section !== 'brand')
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.editingPage.set({ section, world: this.world() });
+        return;
+      }
+      if (!root.contains(event.target)) return;
+      if (event.target.closest('.adm-add')) {
+        event.preventDefault();
+        void this.add();
+        return;
+      }
       const card = event.target.closest<HTMLElement>('[data-work]');
       const id = card?.dataset['work'];
       if (id) {
@@ -187,8 +243,9 @@ export class AdminChromeComponent {
   }
 
   protected publishedSentence(result: PublishResult): string {
-    const blocked = result.blocked.length;
-    return `${result.published.length} modification(s) publiée(s)${blocked ? `, ${blocked} encore à compléter` : ''}.`;
+    const blocked = result.blocked.length + result.blockedPages.length;
+    const published = result.published.length + result.publishedPages.length;
+    return `${published} modification(s) publiée(s)${blocked ? `, ${blocked} encore à compléter` : ''}.`;
   }
 
   protected setView(view: 'draft' | 'live'): void {

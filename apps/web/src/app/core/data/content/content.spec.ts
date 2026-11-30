@@ -185,7 +185,9 @@ describe('a project’s opening visual', () => {
       'expected either a logo or a presentation visual',
     ]);
     expect(visualIssues({ cover: {}, presentation: {}, presentationCaption: caption })).toEqual([]);
-    expect(visualIssues({ logo: {}, cover: {} })).toEqual(['a cover goes with a presentation visual']);
+    expect(visualIssues({ logo: {}, cover: {} })).toEqual([
+      'a cover goes with a presentation visual',
+    ]);
     expect(visualIssues({ logo: {}, presentationCaption: caption })).toEqual([
       'a caption needs a presentation visual',
     ]);

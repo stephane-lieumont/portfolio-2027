@@ -2,7 +2,7 @@ import type { AdminWork } from '@portfolio/shared-types/admin';
 import { describe, expect, it } from 'vitest';
 
 import { PUBLISHED_CONTENT } from '@core/stores/content/content.store';
-import { decorateWorks, workState } from './edit-overlay';
+import { decorateSections, decorateWorks, workState } from './edit-overlay';
 
 const [project] = PUBLISHED_CONTENT.projects;
 
@@ -69,5 +69,36 @@ describe('decorateWorks', () => {
     decorateWorks(root, () => work());
     expect(card.querySelector('.adm-badge')).toBeNull();
     expect(card.dataset['admState']).toBe('online');
+  });
+});
+
+describe('decorateSections', () => {
+  it('marks each page part with its pencil and label, once', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <p class="top__who"><a>Lead Tech</a></p>
+      <app-world-hero></app-world-hero>
+      <section class="body"><div class="text"></div></section>
+      <app-world-stack><section class="stack"></section></app-world-stack>`;
+    decorateSections(root);
+    decorateSections(root);
+
+    const parts = [...root.querySelectorAll<HTMLElement>('[data-edit]')];
+    expect(parts.map((part) => part.dataset['edit'])).toEqual(['brand', 'hero', 'intro', 'stack']);
+    expect(parts.every((part) => part.querySelectorAll(':scope > .adm-pencil').length === 1)).toBe(
+      true,
+    );
+    expect(root.querySelector('app-world-hero > .adm-pencil')?.getAttribute('aria-label')).toBe(
+      'Modifier l’en-tête',
+    );
+  });
+
+  it('adds « + Ajouter » to the works heading, by world', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<div class="work__head"></div>';
+    decorateWorks(root, () => undefined, 'cgi');
+    decorateWorks(root, () => undefined, 'cgi');
+    expect(root.querySelectorAll('.adm-add')).toHaveLength(1);
+    expect(root.querySelector('.adm-add')?.textContent).toBe('+ Ajouter une œuvre');
   });
 });

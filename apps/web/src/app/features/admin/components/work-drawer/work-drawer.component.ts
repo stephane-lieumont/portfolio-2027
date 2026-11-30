@@ -17,6 +17,11 @@ import type { AdminWork, WorkVersion } from '@portfolio/shared-types/admin';
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
 import { ToolChipsComponent } from '@features/admin/components/tool-chips/tool-chips.component';
 import {
+  type Reorder,
+  SortableDirective,
+  moved,
+} from '@features/admin/directives/sortable/sortable.directive';
+import {
   AdminContentStore,
   type SaveState,
 } from '@features/admin/stores/admin-content/admin-content.store';
@@ -37,7 +42,7 @@ import {
   slugify,
 } from '@features/admin/utils/work-form/work-form';
 
-export type DrawerTab = 'essentiel' | 'textes' | 'technos' | 'verifier' | 'historique';
+export type DrawerTab = 'essentiel' | 'textes' | 'technos' | 'liens' | 'verifier' | 'historique';
 
 /** Autosave waits for a pause in the typing. */
 const SAVE_DELAY_MS = 700;
@@ -63,7 +68,7 @@ function documentFor(work: AdminWork): Readonly<Record<string, unknown>> {
  */
 @Component({
   selector: 'app-work-drawer',
-  imports: [BilingualFieldComponent, ToolChipsComponent],
+  imports: [BilingualFieldComponent, ToolChipsComponent, SortableDirective],
   templateUrl: './work-drawer.component.html',
   styleUrl: './work-drawer.component.scss',
   encapsulation: ViewEncapsulation.None,
@@ -140,25 +145,23 @@ export class WorkDrawerComponent {
       {
         id: 'essentiel',
         label: 'Essentiel',
-        issues: count([
-          'title',
-          'slug',
-          'releasedAt',
-          'startedAt',
-          'series',
-          ...LINKS.map((l) => l.key),
-        ]),
+        issues: count(['title', 'slug', 'releasedAt', 'startedAt', 'series']),
       },
       {
         id: 'textes',
         label: 'Textes',
         issues: count(['summary', 'context', 'role', 'mission', 'missionSteps']),
       },
-      { id: 'technos', label: 'Technos', issues: count(['technologies', 'software']) },
+      {
+        id: 'technos',
+        label: this.isProject() ? 'Technos' : 'Logiciels',
+        issues: count(['technologies', 'software']),
+      },
+      { id: 'liens', label: 'Liens', issues: count(LINKS.map((link) => link.key)) },
       { id: 'verifier', label: 'Vérifier', issues: issues.length },
       { id: 'historique', label: 'Historique', issues: 0 },
     ];
-    return this.isProject() ? all : all.filter((tab) => tab.id !== 'textes');
+    return this.isProject() ? all : all.filter((tab) => tab.id !== 'textes' && tab.id !== 'liens');
   });
 
   protected readonly links = LINKS;
@@ -230,15 +233,8 @@ export class WorkDrawerComponent {
     }));
   }
 
-  protected moveStep(index: number, step: -1 | 1): void {
-    const to = index + step;
-    this.change((form) => {
-      if (to < 0 || to >= form.missionSteps.length) return form;
-      const steps = [...form.missionSteps];
-      const [moved] = steps.splice(index, 1);
-      if (moved) steps.splice(to, 0, moved);
-      return { ...form, missionSteps: steps };
-    });
+  protected reorderSteps(move: Reorder): void {
+    this.change((form) => ({ ...form, missionSteps: moved(form.missionSteps, move) }));
   }
 
   protected setTools(tools: readonly string[]): void {
@@ -284,7 +280,9 @@ export class WorkDrawerComponent {
         ? ['summary', 'context', 'role', 'mission', 'missionSteps'].includes(key)
         : candidate.id === 'technos'
           ? ['technologies', 'software'].includes(key)
-          : false,
+          : candidate.id === 'liens'
+            ? LINKS.some((link) => link.key === key)
+            : false,
     );
     this.select(tab?.id ?? 'essentiel');
   }

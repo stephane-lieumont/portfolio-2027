@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { STACK, TOOLS } from '@core/data/content/content.generated';
-import { WORLD_PAGES } from '@core/data/world-content/world-content';
+import { WORLD_PAGES } from '@core/data/content/content.generated';
 import { toolView } from './tool-marks';
 
 const toolBySlug = (slug: string) => {

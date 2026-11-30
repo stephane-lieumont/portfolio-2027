@@ -20,8 +20,6 @@ import { ContentStore } from '@core/stores/content/content.store';
 import { structuredData } from './structured-data';
 
 export const SITE_NAME = 'Stéphane Lieumont';
-export const SITE_ROLE = $localize`:@@site.role:Lead Tech & graphiste 3D`;
-export const SITE_TITLE = `${SITE_NAME} — ${SITE_ROLE}`;
 
 const PAGE_KEYS: readonly string[] = [
   'dev',
@@ -141,7 +139,8 @@ export class PageMetadataService extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
-    const title = page ? `${page} — ${SITE_NAME}` : SITE_TITLE;
+    const role = inLocale(this.content.settings().roleLine);
+    const title = page ? `${page} — ${SITE_NAME}` : `${SITE_NAME} — ${role}`;
     this.title.setTitle(title);
 
     const route = deepest(snapshot.root);
@@ -182,7 +181,7 @@ export class PageMetadataService extends TitleStrategy {
         title,
         description,
         name: SITE_NAME,
-        role: SITE_ROLE,
+        role,
         contact: this.content.contact(),
         settings: this.content.settings(),
       }),

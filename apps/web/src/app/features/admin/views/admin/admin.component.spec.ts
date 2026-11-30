@@ -59,7 +59,9 @@ function fill(values: Record<string, string>): void {
 
 /** Edit mode loads the drafts as soon as it opens. */
 async function editMode(): Promise<void> {
-  http.expectOne('/api/admin/content').flush({ works: [], tools: [] });
+  http
+    .expectOne('/api/admin/content')
+    .flush({ works: [], tools: [], pages: [], preview: null, live: null });
   await settle();
 }
 
@@ -140,12 +142,10 @@ describe('AdminComponent', () => {
     http.expectOne('/api/admin/session').flush(SESSION);
     await settle();
     await editMode();
-    expect(host.querySelector('app-admin-chrome nav')?.getAttribute('aria-label')).toBe(
-      'Administration',
-    );
+    expect(host.querySelector('app-admin-chrome .adm-bar')?.textContent).toContain('Mode édition');
 
     [...host.querySelectorAll('button')]
-      .find((b) => b.textContent?.includes('Se déconnecter'))
+      .find((b) => b.getAttribute('aria-label') === 'Se déconnecter')
       ?.click();
     await settle();
     const out = http.expectOne('/api/admin/session');

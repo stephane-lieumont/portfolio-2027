@@ -3,17 +3,15 @@
 // quoting and nested markup are the HTML's business, not the check's.
 import { JSDOM } from 'jsdom';
 
-import {
-  CONTACT_PAGE,
-  STATIC_ASSETS,
-  WORLD_PAGES,
-} from '../src/app/core/data/world-content/world-content.ts';
+import { STATIC_ASSETS } from '../src/app/core/data/world-content/world-content.ts';
 import { OG_IMAGE, SECTIONS, SITE_ORIGIN } from '../src/app/core/i18n/site-paths.ts';
 import {
   ARTWORKS,
+  CONTACT_PAGE,
   PROJECTS,
   STACK,
   TOOLS,
+  WORLD_PAGES,
 } from '../src/app/core/data/content/content.generated.ts';
 
 // Both worlds open on the name, set by the page itself.

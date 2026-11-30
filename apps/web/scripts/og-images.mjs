@@ -14,7 +14,7 @@ import sharp from 'sharp';
 import wawoff2 from 'wawoff2';
 
 import { TOOLS } from '../src/app/core/data/content/content.generated.ts';
-import { WORLD_PAGES } from '../src/app/core/data/world-content/world-content.ts';
+import { WORLD_PAGES } from '../src/app/core/data/content/content.generated.ts';
 import { OG_IMAGE } from '../src/app/core/i18n/site-paths.ts';
 
 const PUBLIC = new URL('../public/', import.meta.url);

@@ -38,9 +38,10 @@ const blocked: AdminWork = {
 /** Stands in for a public page: one work, tagged as the real cards are. */
 @Component({
   selector: 'app-fake-page',
-  template: `<ul>
-    <li [attr.data-work]="id"><a href="/developpeur/x">card</a></li>
-  </ul>`,
+  template: `<div class="work__head"></div>
+    <ul>
+      <li [attr.data-work]="id"><a href="/developpeur/x">card</a></li>
+    </ul>`,
 })
 class FakePageComponent {
   protected readonly id = project.id;
@@ -80,7 +81,9 @@ beforeEach(async () => {
   host = fixture.nativeElement as HTMLElement;
   document.body.appendChild(host);
   fixture.detectChanges();
-  http.expectOne('/api/admin/content').flush({ works: [ready, blocked], tools: [] });
+  http
+    .expectOne('/api/admin/content')
+    .flush({ works: [ready, blocked], tools: [], pages: [], preview: null, live: null });
   await settle(50);
 });
 
@@ -97,7 +100,9 @@ describe('AdminChromeComponent', () => {
     expect(card?.querySelector('.adm-pencil')?.getAttribute('aria-label')).toContain(
       project.title.fr,
     );
-    expect(host.querySelector('.adm-count')?.textContent).toBe('2');
+    expect(host.querySelector('.adm-pending')?.textContent).toContain(
+      '2 modification(s) en attente',
+    );
   });
 
   it('opens the drawer of a work clicked in the page instead of following its link', async () => {
@@ -119,9 +124,13 @@ describe('AdminChromeComponent', () => {
     http.expectOne('/api/admin/publish').flush({
       published: [{ kind: 'dev', id: ready.id }],
       blocked: [{ kind: 'dev', id: 'new-id', issues: [] }],
+      publishedPages: [],
+      blockedPages: [],
     });
     await settle();
-    http.expectOne('/api/admin/content').flush({ works: [blocked], tools: [] });
+    http
+      .expectOne('/api/admin/content')
+      .flush({ works: [blocked], tools: [], pages: [], preview: null, live: null });
     await settle();
     expect(host.querySelector('.adm-dialog [role="status"]')?.textContent).toContain(
       '1 modification(s) publiée(s), 1 encore à compléter.',
@@ -140,13 +149,16 @@ describe('AdminChromeComponent', () => {
     await settle();
     http.expectOne('/api/admin/drafts').flush(null);
     await settle();
-    http.expectOne('/api/admin/content').flush({ works: [], tools: [] });
+    http
+      .expectOne('/api/admin/content')
+      .flush({ works: [], tools: [], pages: [], preview: null, live: null });
     await settle();
     expect(host.querySelector('.adm-dialog')?.hasAttribute('open')).toBe(false);
   });
 
   it('adds a work in the current world and opens it', async () => {
-    button('Ajouter un projet').click();
+    await settle(50);
+    host.querySelector<HTMLButtonElement>('.adm-add')!.click();
     await settle();
     http.expectOne('/api/admin/works/dev').flush(blocked);
     await settle();

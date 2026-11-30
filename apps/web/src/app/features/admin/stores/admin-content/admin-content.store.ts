@@ -2,7 +2,11 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type {
   AdminContent,
+  AdminPage,
   AdminWork,
+  PageKey,
+  PageVersion,
+  PagesPreview,
   PublishResult,
   WorkDraftInput,
   WorkVersion,
@@ -32,12 +36,17 @@ export class AdminContentStore {
 
   readonly works = signal<readonly AdminWork[]>([]);
   readonly tools = signal<AdminContent['tools']>([]);
+  readonly pages = signal<readonly AdminPage[]>([]);
+  private readonly pagesPreview = signal<PagesPreview | null>(null);
+  private readonly pagesLive = signal<PagesPreview | null>(null);
   readonly loaded = signal(false);
   readonly failed = signal(false);
   readonly view = signal<AdminView>('draft');
   readonly saveState = signal<Readonly<Record<string, SaveState>>>({});
 
   readonly pending = computed(() => this.works().filter((work) => work.draft !== null));
+  readonly pendingPages = computed(() => this.pages().filter((page) => page.draft !== null));
+  readonly pendingCount = computed(() => this.pending().length + this.pendingPages().length);
 
   readonly content = computed((): SiteContent => {
     const live = this.view() === 'live';
@@ -49,7 +58,13 @@ export class AdminContentStore {
         projects.push(live && work.published ? work.published.preview : work.preview);
       else artworks.push(live && work.published ? work.published.preview : work.preview);
     }
-    return { ...PUBLISHED_CONTENT, projects, artworks };
+    const pages = (live ? this.pagesLive() : this.pagesPreview()) ?? {
+      worlds: PUBLISHED_CONTENT.worlds,
+      stack: PUBLISHED_CONTENT.stack,
+      settings: PUBLISHED_CONTENT.settings,
+      contact: PUBLISHED_CONTENT.contact,
+    };
+    return { ...PUBLISHED_CONTENT, ...pages, projects, artworks };
   });
 
   work(id: string): AdminWork | undefined {
@@ -63,6 +78,9 @@ export class AdminContentStore {
       );
       this.works.set(content.works);
       this.tools.set(content.tools);
+      this.pages.set(content.pages);
+      this.pagesPreview.set(content.preview);
+      this.pagesLive.set(content.live);
       this.failed.set(false);
     } catch {
       this.failed.set(true);
@@ -95,6 +113,49 @@ export class AdminContentStore {
     } catch (error) {
       return this.setState(work.id, failureOf(error));
     }
+  }
+
+  page(key: PageKey): AdminPage | undefined {
+    return this.pages().find((page) => page.key === key);
+  }
+
+  /** A page's autosave: its draft, and the pages' preview with it. */
+  async savePage(key: PageKey, document: Record<string, unknown>): Promise<SaveState> {
+    this.setState(key, 'saving');
+    try {
+      const saved = await firstValueFrom(
+        this.http.put<{ page: AdminPage; preview: PagesPreview }>(
+          `${this.api}/admin/pages/${key}/draft`,
+          { document, revision: this.page(key)?.draft?.revision ?? 0 },
+          this.writing(),
+        ),
+      );
+      this.pages.update((pages) => pages.map((page) => (page.key === key ? saved.page : page)));
+      this.pagesPreview.set(saved.preview);
+      return this.setState(key, 'saved');
+    } catch (error) {
+      return this.setState(key, failureOf(error));
+    }
+  }
+
+  async discardPage(key: PageKey): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.api}/admin/pages/${key}/draft`, this.writing()));
+    await this.load();
+  }
+
+  pageVersions(key: PageKey): Promise<PageVersion[]> {
+    return firstValueFrom(this.http.get<PageVersion[]>(`${this.api}/admin/pages/${key}/versions`));
+  }
+
+  async restorePage(key: PageKey, version: PageVersion): Promise<void> {
+    await firstValueFrom(
+      this.http.post(
+        `${this.api}/admin/pages/${key}/versions/${version.id}/restore`,
+        null,
+        this.writing(),
+      ),
+    );
+    await this.load();
   }
 
   async discardDraft(work: AdminWork): Promise<void> {

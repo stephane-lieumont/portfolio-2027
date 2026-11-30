@@ -1,5 +1,7 @@
 import type { AdminWork } from '@portfolio/shared-types/admin';
 
+import type { Section } from '@features/admin/utils/page-form/page-form';
+
 export type WorkState = 'new' | 'deleted' | 'hidden' | 'draft' | 'online';
 
 /** What edit mode says about a work beside it: a label, never a tint alone (spec 04 §3c). */
@@ -24,7 +26,21 @@ const LABELS: Readonly<Record<WorkState, string>> = {
  * state. Idempotent, and writes only what changed, so the mutation observer
  * that calls it settles instead of looping.
  */
-export function decorateWorks(root: ParentNode, find: (id: string) => AdminWork | undefined): void {
+export function decorateWorks(
+  root: ParentNode,
+  find: (id: string) => AdminWork | undefined,
+  world: 'dev' | 'cgi' = 'dev',
+): void {
+  // « + Ajouter » sits in the works' heading, as in the prototype.
+  for (const head of root.querySelectorAll<HTMLElement>('.work__head')) {
+    if (head.querySelector(':scope > .adm-add')) continue;
+    const add = head.ownerDocument.createElement('button');
+    add.type = 'button';
+    add.className = 'adm-add';
+    add.textContent = world === 'cgi' ? '+ Ajouter une œuvre' : '+ Ajouter un projet';
+    head.append(add);
+  }
+
   for (const element of root.querySelectorAll<HTMLElement>('[data-work]')) {
     const id = element.dataset['work'] ?? '';
     const work = find(id);
@@ -35,7 +51,10 @@ export function decorateWorks(root: ParentNode, find: (id: string) => AdminWork 
     const pencil =
       element.querySelector<HTMLButtonElement>(':scope > .adm-pencil') ?? appendPencil(element);
     const label = `Modifier « ${title} »${LABELS[state] ? `, ${LABELS[state]}` : ''}`;
-    if (pencil.getAttribute('aria-label') !== label) pencil.setAttribute('aria-label', label);
+    if (pencil.getAttribute('aria-label') !== label) {
+      pencil.setAttribute('aria-label', label);
+      pencil.dataset['label'] = `Modifier « ${title} »`;
+    }
 
     const badge = element.querySelector<HTMLElement>(':scope > .adm-badge');
     if (!LABELS[state]) {
@@ -57,7 +76,29 @@ function appendPencil(element: HTMLElement): HTMLButtonElement {
   pencil.type = 'button';
   pencil.className = 'adm-pencil';
   pencil.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Zm11-15 4 4"/></svg>';
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   element.append(pencil);
   return pencil;
+}
+
+/** Where each page part sits in the public pages, and its pencil's label (the prototype's). */
+const SECTIONS: readonly { selector: string; section: Section; label: string }[] = [
+  { selector: '.top__who', section: 'brand', label: 'Modifier la ligne du header' },
+  { selector: 'app-world-hero', section: 'hero', label: 'Modifier l’en-tête' },
+  { selector: '.body > .text', section: 'intro', label: 'Modifier la présentation' },
+  { selector: 'app-world-stack > .stack', section: 'stack', label: 'Modifier la stack' },
+  { selector: '.contact__head', section: 'contact', label: 'Modifier la page contact' },
+];
+
+/** Marks the page parts edit mode can open (`data-edit`), each with its pencil. Idempotent. */
+export function decorateSections(root: ParentNode): void {
+  for (const { selector, section, label } of SECTIONS) {
+    const element = root.querySelector<HTMLElement>(selector);
+    if (!element) continue;
+    if (element.dataset['edit'] !== section) element.dataset['edit'] = section;
+    if (element.querySelector(':scope > .adm-pencil')) continue;
+    const pencil = appendPencil(element);
+    pencil.setAttribute('aria-label', label);
+    pencil.dataset['label'] = label;
+  }
 }

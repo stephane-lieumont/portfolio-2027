@@ -21,7 +21,7 @@
   padding: 2px 4px;
   border: 1px solid var(--adm-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--adm-panel-2);
 
   &.is-dragged {
     opacity: 0.5;
@@ -57,7 +57,7 @@
 .chip__mark {
   inline-size: 16px;
   block-size: 16px;
-  background: var(--adm-ink);
+  background: currentcolor;
   mask: var(--mask) center / contain no-repeat;
 }
 
@@ -83,7 +83,7 @@
 .chips__result {
   min-block-size: 36px;
   padding: 6px 12px;
-  border: 1px dashed var(--color-neutral-500);
+  border: 1px dashed var(--adm-line);
   border-radius: 999px;
   background: transparent;
   color: var(--adm-ink);

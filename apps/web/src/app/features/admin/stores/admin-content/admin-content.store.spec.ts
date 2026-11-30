@@ -10,6 +10,12 @@ import { PUBLISHED_CONTENT } from '@core/stores/content/content.store';
 import { AdminContentStore } from './admin-content.store';
 
 const [online, second] = PUBLISHED_CONTENT.projects;
+const PAGES = {
+  worlds: PUBLISHED_CONTENT.worlds,
+  stack: PUBLISHED_CONTENT.stack,
+  settings: PUBLISHED_CONTENT.settings,
+  contact: PUBLISHED_CONTENT.contact,
+};
 const record = {
   ...online,
   technologies: [],
@@ -62,7 +68,7 @@ afterEach(() => http.verify());
 
 async function load(works: readonly AdminWork[]): Promise<void> {
   const loading = store.load();
-  const content: AdminContent = { works, tools: [] };
+  const content: AdminContent = { works, tools: [], pages: [], preview: PAGES, live: PAGES };
   http.expectOne('/api/admin/content').flush(content);
   await loading;
 }
@@ -137,7 +143,9 @@ describe('AdminContentStore', () => {
       .expectOne('/api/admin/publish')
       .flush({ published: [{ kind: 'dev', id: online.id }], blocked: [] });
     await Promise.resolve();
-    http.expectOne('/api/admin/content').flush({ works: [published], tools: [] });
+    http
+      .expectOne('/api/admin/content')
+      .flush({ works: [published], tools: [], pages: [], preview: PAGES, live: PAGES });
     expect((await publishing).published).toHaveLength(1);
     expect(store.pending()).toHaveLength(0);
   });
@@ -147,13 +155,17 @@ describe('AdminContentStore', () => {
     const dropping = store.discardDraft(drafted);
     http.expectOne(`/api/admin/works/dev/${online.id}/draft`).flush(null);
     await Promise.resolve();
-    http.expectOne('/api/admin/content').flush({ works: [published], tools: [] });
+    http
+      .expectOne('/api/admin/content')
+      .flush({ works: [published], tools: [], pages: [], preview: PAGES, live: PAGES });
     await dropping;
 
     const all = store.discardAll();
     http.expectOne('/api/admin/drafts').flush(null);
     await Promise.resolve();
-    http.expectOne('/api/admin/content').flush({ works: [published], tools: [] });
+    http
+      .expectOne('/api/admin/content')
+      .flush({ works: [published], tools: [], pages: [], preview: PAGES, live: PAGES });
     await all;
     expect(store.pending()).toHaveLength(0);
   });

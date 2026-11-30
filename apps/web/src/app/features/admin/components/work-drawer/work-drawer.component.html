@@ -126,22 +126,6 @@
                 Regroupe des projets liés : leurs pages se terminent sur la série.
               </p>
             </div>
-            @for (link of links; track link.key) {
-              <div class="field">
-                <label class="field__label" [for]="'w-' + link.key"
-                  >{{ link.label }} <span class="field__optional">facultatif</span></label
-                >
-                <input
-                  class="field__control"
-                  type="url"
-                  inputmode="url"
-                  [id]="'w-' + link.key"
-                  [value]="form().links[link.key]"
-                  [attr.aria-invalid]="issuesAt(issues(), link.key).length > 0"
-                  (input)="setLink(link.key, $event)"
-                />
-              </div>
-            }
           } @else {
             <label class="check">
               <input type="checkbox" [checked]="form().featured" (change)="setFeatured($event)" />
@@ -173,9 +157,18 @@
           <p class="field__hint">
             Les livrables concrets, dans l’ordre. Aucune pour une référence client.
           </p>
-          <ol class="steps">
+          <ol class="steps" appSortable (reorder)="reorderSteps($event)">
             @for (step of form().missionSteps; track $index; let i = $index) {
-              <li class="steps__item">
+              <li class="steps__item steps__item--sortable" [attr.data-index]="i">
+                <button
+                  type="button"
+                  class="grip"
+                  data-handle
+                  draggable="true"
+                  [attr.aria-label]="'Déplacer l’étape ' + (i + 1) + ' (flèches haut et bas)'"
+                >
+                  ⋮⋮
+                </button>
                 <app-bilingual-field
                   [label]="'Étape ' + (i + 1)"
                   [max]="stepMax"
@@ -184,37 +177,24 @@
                   [issues]="issuesAt(issues(), 'missionSteps')"
                   (changed)="setStep(i, $event)"
                 />
-                <div class="steps__actions">
-                  <button
-                    type="button"
-                    class="btn-admin btn-admin--quiet"
-                    [disabled]="i === 0"
-                    (click)="moveStep(i, -1)"
-                  >
-                    Monter
-                  </button>
-                  <button
-                    type="button"
-                    class="btn-admin btn-admin--quiet"
-                    [disabled]="i === form().missionSteps.length - 1"
-                    (click)="moveStep(i, 1)"
-                  >
-                    Descendre
-                  </button>
-                  <button type="button" class="btn-admin btn-admin--quiet" (click)="removeStep(i)">
-                    Retirer
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'Retirer l’étape ' + (i + 1)"
+                  (click)="removeStep(i)"
+                >
+                  ✕
+                </button>
               </li>
             }
           </ol>
           <button
             type="button"
-            class="btn-admin"
+            class="chip-add"
             [disabled]="form().missionSteps.length >= stepsMax"
             (click)="addStep()"
           >
-            Ajouter une étape
+            + Ajouter une étape
           </button>
         </section>
       }
@@ -226,6 +206,26 @@
             [value]="form().tools"
             (changed)="setTools($event)"
           />
+        </section>
+      }
+      @case ('liens') {
+        <section class="panel" role="tabpanel" id="panel-liens" aria-labelledby="tab-liens">
+          @for (link of links; track link.key) {
+            <div class="field">
+              <label class="field__label" [for]="'w-' + link.key"
+                >{{ link.label }} <span class="field__optional">facultatif</span></label
+              >
+              <input
+                class="field__control"
+                type="url"
+                inputmode="url"
+                [id]="'w-' + link.key"
+                [value]="form().links[link.key]"
+                [attr.aria-invalid]="issuesAt(issues(), link.key).length > 0"
+                (input)="setLink(link.key, $event)"
+              />
+            </div>
+          }
         </section>
       }
       @case ('verifier') {

@@ -1,3 +1,4 @@
+<app-edit-marks />
 <!-- The pages expect their works: they render once the drafts are loaded. -->
 @if (store.loaded() && !store.failed()) {
   <router-outlet />
@@ -12,55 +13,51 @@
   </p>
 }
 
-<nav class="adm-bar" aria-label="Administration">
-  <div class="adm-bar__group">
-    <span class="adm-bar__brand">Édition</span>
+<header class="adm-bar">
+  <span class="adm-bar__mode"><span class="adm-dot"></span><span>Mode édition</span></span>
+  <nav class="adm-bar__pages" aria-label="Pages">
     <a
-      class="adm-bar__link"
+      class="adm-btn"
+      [class.adm-btn--active]="world() === 'dev'"
       [routerLink]="['/admin', paths.dev]"
       [attr.aria-current]="world() === 'dev' ? 'page' : null"
-      >Dev</a
+      >Développement</a
     >
     <a
-      class="adm-bar__link"
+      class="adm-btn"
+      [class.adm-btn--active]="world() === 'cgi'"
       [routerLink]="['/admin', paths.cgi]"
       [attr.aria-current]="world() === 'cgi' ? 'page' : null"
-      >3D</a
+      >Graphisme 3D</a
     >
-  </div>
-  <div class="adm-bar__group">
-    <button type="button" class="adm-btn" (click)="add()">
-      {{ world() === 'dev' ? 'Ajouter un projet' : 'Ajouter une œuvre' }}
+  </nav>
+  <span class="adm-bar__spacer"></span>
+  <div class="adm-seg" role="group" aria-label="Afficher">
+    <button type="button" [attr.aria-pressed]="store.view() === 'draft'" (click)="setView('draft')">
+      Brouillon
     </button>
-    <div class="adm-switch" role="group" aria-label="Afficher">
-      <button
-        type="button"
-        class="adm-switch__option"
-        [attr.aria-pressed]="store.view() === 'draft'"
-        (click)="setView('draft')"
-      >
-        Brouillon
-      </button>
-      <button
-        type="button"
-        class="adm-switch__option"
-        [attr.aria-pressed]="store.view() === 'live'"
-        (click)="setView('live')"
-      >
-        En ligne
-      </button>
-    </div>
-  </div>
-  <div class="adm-bar__group">
-    <button type="button" class="adm-btn adm-btn--primary" (click)="openPublish()">
-      Publier le site
-      @if (store.pending().length > 0) {
-        <span class="adm-count">{{ store.pending().length }}</span>
-      }
+    <button type="button" [attr.aria-pressed]="store.view() === 'live'" (click)="setView('live')">
+      En ligne
     </button>
-    <button type="button" class="adm-btn adm-btn--quiet" (click)="signOut()">Se déconnecter</button>
   </div>
-</nav>
+  <span class="adm-pending">
+    @if (store.pendingCount() === 0) {
+      Tout est publié
+    } @else {
+      <b>{{ store.pendingCount() }}</b> modification(s) en attente
+    }
+  </span>
+  <button type="button" class="adm-btn adm-btn--primary" (click)="openPublish()">
+    Publier le site
+  </button>
+  <button type="button" class="adm-btn adm-logout" aria-label="Se déconnecter" (click)="signOut()">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" /></svg
+    ><span>Déconnexion</span>
+  </button>
+</header>
 
 @if (editedWork(); as work) {
   @for (key of [work.id]; track key) {
@@ -69,6 +66,12 @@
       [startTab]="editing()?.tab ?? 'essentiel'"
       (closed)="editing.set(null)"
     />
+  }
+}
+
+@if (editingPage(); as target) {
+  @for (key of [target.section + target.world]; track key) {
+    <app-page-drawer [target]="target" (closed)="editingPage.set(null)" />
   }
 }
 
@@ -98,6 +101,9 @@
         @for (row of pendingRows(); track row.work.id) {
           <li>{{ row.title }}</li>
         }
+        @for (row of pageRows(); track row.page.key) {
+          <li>{{ row.title }}</li>
+        }
       </ul>
       <p class="adm-hint">Le site en ligne et l’historique des versions ne changent pas.</p>
       <div class="adm-dialog__actions">
@@ -109,7 +115,7 @@
         </button>
       </div>
     </div>
-  } @else if (pendingRows().length === 0) {
+  } @else if (store.pendingCount() === 0) {
     <p>Aucune modification en attente : le site est à jour.</p>
   } @else {
     <ul class="adm-list">
@@ -125,6 +131,15 @@
               Compléter
             </button>
           }
+        </li>
+      }
+      @for (row of pageRows(); track row.page.key) {
+        <li class="adm-list__row">
+          <span
+            ><strong>{{ row.title }}</strong
+            ><span class="adm-hint"> · page</span></span
+          >
+          <span class="adm-list__state" [class.is-blocked]="!row.ready">{{ row.state }}</span>
         </li>
       }
     </ul>
