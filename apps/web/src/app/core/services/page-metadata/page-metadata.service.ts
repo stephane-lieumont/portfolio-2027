@@ -16,6 +16,7 @@ import {
   pageHref,
   pageRef,
 } from '@core/i18n/site-locale/site-locale';
+import { ContentStore } from '@core/stores/content/content.store';
 import { structuredData } from './structured-data';
 
 export const SITE_NAME = 'Stéphane Lieumont';
@@ -136,6 +137,7 @@ export class PageMetadataService extends TitleStrategy {
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly head = inject(DOCUMENT).head;
+  private readonly content = inject(ContentStore);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
@@ -174,7 +176,16 @@ export class PageMetadataService extends TitleStrategy {
     script.setAttribute('type', 'application/ld+json');
     // Escaped so no text in the data can close the script element.
     script.textContent = JSON.stringify(
-      structuredData({ ref, url, title, description, name: SITE_NAME, role: SITE_ROLE }),
+      structuredData({
+        ref,
+        url,
+        title,
+        description,
+        name: SITE_NAME,
+        role: SITE_ROLE,
+        contact: this.content.contact(),
+        settings: this.content.settings(),
+      }),
     ).replace(/</g, '\\u003c');
     this.head.appendChild(script);
   }

@@ -2,8 +2,13 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { stackOf } from '@core/data/tool-marks/tool-marks';
+import { PUBLISHED_CONTENT } from '@core/stores/content/content.store';
 import { WorldStackComponent } from './world-stack.component';
+
+const stackOf = (world: 'dev' | 'cgi') =>
+  PUBLISHED_CONTENT.stack
+    .filter((entry) => entry.domain === world)
+    .sort((a, b) => a.position - b.position);
 
 function render(world: 'dev' | 'cgi') {
   TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });

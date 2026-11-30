@@ -13,10 +13,11 @@ import type { WorldKey } from '@portfolio/shared-types';
 import { DevWorkComponent } from '@common/components/dev-work/dev-work.component';
 import { ScrubSentenceComponent } from '@common/components/scrub-sentence/scrub-sentence.component';
 import { introBase } from '@common/utils/hero-letters';
-import { SITE_SETTINGS, STATIC_FILES, WORLD_PAGES } from '@core/data/world-content/world-content';
+import { STATIC_FILES } from '@core/data/world-content/world-content';
 import { InLocalePipe } from '@core/i18n/in-locale.pipe';
 import { PATHS } from '@core/i18n/site-locale/site-locale';
 import { CloudStore } from '@core/stores/cloud/cloud.store';
+import { ContentStore } from '@core/stores/content/content.store';
 import { ArtMosaicComponent } from '@features/world/components/art-mosaic/art-mosaic.component';
 import { PointCloudComponent } from '@features/world/components/point-cloud/point-cloud.component';
 import {
@@ -67,9 +68,10 @@ const LEAD_LINES = 3;
 export class WorldPageComponent {
   readonly world = input.required<WorldKey>();
 
-  protected readonly page = computed(() => WORLD_PAGES[this.world()]);
+  private readonly content = inject(ContentStore);
+  protected readonly page = computed(() => this.content.worlds()[this.world()]);
   protected readonly workStart = computed(() => LEAD_LINES + this.page().facts.length);
-  protected readonly cv = STATIC_FILES[SITE_SETTINGS.cvAssetId];
+  protected readonly cv = computed(() => STATIC_FILES[this.content.settings().cvAssetId]);
   protected readonly contactPath = PATHS.contact;
 
   protected readonly entrance: Entrance;

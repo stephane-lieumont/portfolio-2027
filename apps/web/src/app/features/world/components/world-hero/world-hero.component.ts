@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { WorldKey, WorldPage } from '@portfolio/shared-types';
 
 import { type Glyph, nameWords } from '@common/utils/hero-letters';
 import { NAV } from '@core/data/nav-items';
-import { toolBySlug, toolView } from '@core/data/tool-marks/tool-marks';
+import { toolView } from '@core/data/tool-marks/tool-marks';
 import { inLocale } from '@core/i18n/in-locale.pipe';
 import { SITE_LOCALE, type SiteLocale } from '@core/i18n/site-locale/site-locale';
+import { ContentStore } from '@core/stores/content/content.store';
 
 export const NAME = 'Stéphane Lieumont';
 
@@ -88,13 +89,17 @@ export function roleGlyphs(
 export class WorldHeroComponent {
   readonly page = input.required<WorldPage>();
 
+  private readonly content = inject(ContentStore);
+
   protected readonly name = NAME;
   protected readonly words = nameWords(NAME);
 
   protected readonly label = computed(() => NAV[this.page().world].label);
   protected readonly tools = computed(() => {
     const page = this.page();
-    return page.eyebrowTools.map((slug) => toolView(toolBySlug(slug)).label).join(' · ');
+    return page.eyebrowTools
+      .map((slug) => toolView(this.content.toolBySlug(slug)).label)
+      .join(' · ');
   });
   protected readonly roleWord = computed(() => inLocale(this.page().roleWord));
   protected readonly role = computed(() => roleGlyphs(this.roleWord(), this.page().world));

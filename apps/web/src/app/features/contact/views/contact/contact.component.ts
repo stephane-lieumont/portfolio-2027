@@ -21,16 +21,12 @@ import {
 
 import { ICONS } from '@common/constants/icons';
 import { NETWORK_NAMES } from '@common/constants/network-names';
-import {
-  CONTACT_PAGE,
-  SITE_SETTINGS,
-  STATIC_ASSETS,
-  STATIC_FILES,
-} from '@core/data/world-content/world-content';
+import { STATIC_ASSETS, STATIC_FILES } from '@core/data/world-content/world-content';
 import { InLocalePipe, inLocale } from '@core/i18n/in-locale.pipe';
 import { SITE_LOCALE, type SiteLocale } from '@core/i18n/site-locale/site-locale';
 import { ContactService, contactFailureOf } from '@core/services/contact/contact.service';
 import { type CaptchaWidget, TurnstileService } from '@core/services/turnstile/turnstile.service';
+import { ContentStore } from '@core/stores/content/content.store';
 import { ContactPortraitComponent } from '@features/contact/components/contact-portrait/contact-portrait.component';
 
 const FIELDS = ['name', 'email', 'message'] as const;
@@ -107,18 +103,21 @@ export class ContactComponent {
     });
   }
 
-  protected readonly page = CONTACT_PAGE;
-  protected readonly title = titleParts(inLocale(CONTACT_PAGE.title), SITE_LOCALE);
-  protected readonly portrait = STATIC_ASSETS[CONTACT_PAGE.portraitAssetId];
-  protected readonly cv = STATIC_FILES[SITE_SETTINGS.cvAssetId];
+  private readonly content = inject(ContentStore);
+  protected readonly page = this.content.contact;
+  protected readonly title = computed(() => titleParts(inLocale(this.page().title), SITE_LOCALE));
+  protected readonly portrait = computed(() => STATIC_ASSETS[this.page().portraitAssetId]);
+  protected readonly cv = computed(() => STATIC_FILES[this.content.settings().cvAssetId]);
   protected readonly cvIcon = ICONS.cv;
-  protected readonly networks = SITE_SETTINGS.socials.map((social) => ({
-    kind: social.kind,
-    url: social.url,
-    name: NETWORK_NAMES[social.kind],
-    label: $localize`:@@contact.network:${NETWORK_NAMES[social.kind]}:network: (nouvel onglet)`,
-    icon: ICONS[social.kind],
-  }));
+  protected readonly networks = computed(() =>
+    this.content.settings().socials.map((social) => ({
+      kind: social.kind,
+      url: social.url,
+      name: NETWORK_NAMES[social.kind],
+      label: $localize`:@@contact.network:${NETWORK_NAMES[social.kind]}:network: (nouvel onglet)`,
+      icon: ICONS[social.kind],
+    })),
+  );
 
   /**
    * How the page arrived: under the ink wipe or a sweep, the entrance waits

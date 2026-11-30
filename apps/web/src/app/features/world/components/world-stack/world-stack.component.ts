@@ -18,9 +18,10 @@ import {
   EASE_OUT,
   WorldRevealDirective,
 } from '@common/directives/world-reveal/world-reveal.directive';
-import { stackOf, toolView } from '@core/data/tool-marks/tool-marks';
+import { toolView } from '@core/data/tool-marks/tool-marks';
 import { InLocalePipe } from '@core/i18n/in-locale.pipe';
 import { ReducedMotionService } from '@core/services/motion/reduced-motion/reduced-motion.service';
+import { ContentStore } from '@core/stores/content/content.store';
 
 const SUBTITLES = {
   dev: $localize`:@@stack.subtitle.dev:Ce avec quoi je travaille`,
@@ -44,7 +45,8 @@ export class WorldStackComponent {
 
   protected readonly selected = signal(0);
   protected readonly subtitle = computed(() => SUBTITLES[this.world()]);
-  protected readonly entries = computed(() => stackOf(this.world()));
+  private readonly content = inject(ContentStore);
+  protected readonly entries = computed(() => this.content.stackOf(this.world()));
   protected readonly marks = computed(() =>
     this.entries().map((entry) => toolView(entry.tool, 'stack')),
   );

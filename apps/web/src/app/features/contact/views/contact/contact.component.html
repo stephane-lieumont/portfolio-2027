@@ -4,11 +4,11 @@
   <header class="contact__head rise" style="--i: 0">
     <p class="mono" i18n="@@contact.eyebrow">Contact</p>
     <h1 class="contact__title" id="contact-title">
-      @for (part of title; track $index) {
+      @for (part of title(); track $index) {
         <span [attr.lang]="part.lang">{{ part.text }}</span>
       }
     </h1>
-    <p class="contact__lede">{{ page.lede | inLocale }}</p>
+    <p class="contact__lede">{{ page().lede | inLocale }}</p>
   </header>
 
   <form
@@ -104,10 +104,10 @@
     <div #captchaEl class="form__captcha" [class.form__captcha--challenge]="challenge()"></div>
   </form>
 
-  @if (portrait; as image) {
+  @if (portrait(); as image) {
     <app-contact-portrait
       [image]="image"
-      [caption]="page.portraitCaption | inLocale"
+      [caption]="page().portraitCaption | inLocale"
       [area]="sectionEl"
     />
   }
@@ -119,7 +119,7 @@
     aria-label="Me retrouver"
     i18n-aria-label="@@contact.socials"
   >
-    @for (network of networks; track network.kind) {
+    @for (network of networks(); track network.kind) {
       <li>
         <a
           class="socials__link"
@@ -135,7 +135,7 @@
         </a>
       </li>
     }
-    @if (cv) {
+    @if (cv(); as cv) {
       <li>
         <a
           class="socials__link"

@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ICONS, type Icon } from '@common/constants/icons';
 import { NETWORK_NAMES } from '@common/constants/network-names';
-import { SITE_SETTINGS, STATIC_FILES } from '@core/data/world-content/world-content';
+import { STATIC_FILES } from '@core/data/world-content/world-content';
 import { PATHS } from '@core/i18n/site-locale/site-locale';
+import { ContentStore } from '@core/stores/content/content.store';
 
 export interface DockLink {
   readonly key: string;
@@ -39,7 +40,7 @@ export interface DockLink {
             </svg>
           </a>
         </li>
-        @for (link of networks; track link.key) {
+        @for (link of networks(); track link.key) {
           <li>
             <a
               class="dock__link"
@@ -54,7 +55,7 @@ export interface DockLink {
             </a>
           </li>
         }
-        @if (cv; as cv) {
+        @if (cv(); as cv) {
           <li>
             <a
               class="dock__link"
@@ -79,12 +80,15 @@ export class SocialDockComponent {
   protected readonly contactPath = PATHS.contact;
   protected readonly contactIcon = ICONS.contact;
   protected readonly cvIcon = ICONS.cv;
-  protected readonly cv: string | undefined = STATIC_FILES[SITE_SETTINGS.cvAssetId];
+  private readonly settings = inject(ContentStore).settings;
+  protected readonly cv = computed(() => STATIC_FILES[this.settings().cvAssetId]);
 
-  protected readonly networks: readonly DockLink[] = SITE_SETTINGS.socials.map((social) => ({
-    key: social.kind,
-    href: social.url,
-    label: $localize`:@@dock.network:Profil ${NETWORK_NAMES[social.kind]}:network: de Stéphane Lieumont (nouvel onglet)`,
-    icon: ICONS[social.kind],
-  }));
+  protected readonly networks = computed((): readonly DockLink[] =>
+    this.settings().socials.map((social) => ({
+      key: social.kind,
+      href: social.url,
+      label: $localize`:@@dock.network:Profil ${NETWORK_NAMES[social.kind]}:network: de Stéphane Lieumont (nouvel onglet)`,
+      icon: ICONS[social.kind],
+    })),
+  );
 }
