@@ -29,7 +29,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   process.exit(1);
 }
 if (password.length < 16) {
-  console.error('The password must be at least 16 characters long.');
+  console.error(`The password must be at least 16 characters long: ${password.length} received.`);
   process.exit(1);
 }
 
