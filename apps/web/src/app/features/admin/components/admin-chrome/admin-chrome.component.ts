@@ -31,6 +31,7 @@ import { PageDrawerComponent } from '@features/admin/components/page-drawer/page
 import {
   decorateSections,
   decorateWorks,
+  markChanges,
   workState,
 } from '@features/admin/utils/edit-overlay/edit-overlay';
 import {
@@ -151,25 +152,35 @@ export class AdminChromeComponent {
         decorateWorks(root, (id) => this.store.work(id), this.world());
         // The header's line sits in the site's layout, outside this component.
         decorateSections(this.document);
+        if (this.store.view() === 'draft') {
+          markChanges(
+            this.document,
+            this.store.content(),
+            this.store.live(),
+            this.store.works(),
+            this.world(),
+          );
+        } else {
+          this.document.querySelectorAll('.adm-changed').forEach((element) => {
+            element.classList.remove('adm-changed');
+          });
+        }
       });
     };
     const observer = new MutationObserver(decorate);
     afterNextRender(() => observer.observe(this.document.body, { childList: true, subtree: true }));
     effect(() => {
-      this.store.works();
+      this.store.content();
       decorate();
     });
 
     const click = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
       if (event.target.closest('dialog, .adm-bar')) return;
+      // A page part opens from its pencil only: the page stays usable around it.
       const part = event.target.closest<HTMLElement>('[data-edit]');
       const section = part?.dataset['edit'];
-      if (
-        part &&
-        isSection(section) &&
-        (event.target.closest('.adm-pencil') || section !== 'brand')
-      ) {
+      if (part && isSection(section) && event.target.closest('.adm-pencil')) {
         event.preventDefault();
         event.stopPropagation();
         this.editingPage.set({ section, world: this.world() });

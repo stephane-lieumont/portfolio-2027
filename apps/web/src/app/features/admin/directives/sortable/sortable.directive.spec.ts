@@ -2,16 +2,14 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { type Reorder, SortableDirective, moved } from './sortable.directive';
+import { type Reorder, SortableDirective, moved, previousIndex } from './sortable.directive';
 
 @Component({
   imports: [SortableDirective],
   template: `
     <ol appSortable (reorder)="items.set(move(items(), $event))">
       @for (item of items(); track item; let i = $index) {
-        <li [attr.data-index]="i">
-          <button type="button" data-handle draggable="true">⋮⋮</button>{{ item }}
-        </li>
+        <li [attr.data-index]="i"><button type="button" data-handle>⋮⋮</button>{{ item }}</li>
       }
     </ol>
   `,
@@ -29,6 +27,14 @@ function render() {
   const handle = (i: number) => host.querySelectorAll<HTMLButtonElement>('[data-handle]')[i]!;
   return { fixture, host, handle };
 }
+
+describe('previousIndex', () => {
+  it('says where each item was before a move', () => {
+    const move = { from: 0, to: 2 };
+    expect([0, 1, 2].map((i) => previousIndex(i, move))).toEqual([1, 2, 0]);
+    expect([0, 1, 2].map((i) => previousIndex(i, { from: 2, to: 0 }))).toEqual([2, 0, 1]);
+  });
+});
 
 describe('moved', () => {
   it('moves one item and keeps the others in order', () => {
@@ -50,21 +56,47 @@ describe('SortableDirective', () => {
     expect(fixture.componentInstance.items()).toEqual(['b', 'a', 'c']);
   });
 
-  it('moves an item dragged by its handle over another', () => {
+  it('lifts an item dragged by its handle, follows the pointer, and drops it in its new place', async () => {
     const { fixture, host, handle } = render();
-    handle(0).dispatchEvent(new Event('dragstart', { bubbles: true }));
+    document.body.appendChild(host);
+    const pointer = (type: string, x: number, y: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        button: 0,
+        clientX: x,
+        clientY: y,
+      });
     const third = host.querySelectorAll('li')[2]!;
-    const over = new Event('dragover', { bubbles: true, cancelable: true });
-    third.dispatchEvent(over);
-    expect(over.defaultPrevented).toBe(true);
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => third;
+    third.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+
+    handle(0).dispatchEvent(pointer('pointerdown', 0, 0));
+    window.dispatchEvent(pointer('pointermove', 2, 0));
+    expect(host.querySelector('.sortable-ghost')).toBeNull();
+
+    window.dispatchEvent(pointer('pointermove', 12, 0));
+    expect(host.querySelector('.sortable-ghost')).not.toBeNull();
     expect(fixture.componentInstance.items()).toEqual(['b', 'c', 'a']);
-    third.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    window.dispatchEvent(pointer('pointerup', 12, 0));
+    expect(host.querySelector('.sortable-ghost')).toBeNull();
+    expect(host.querySelector('ol')?.classList.contains('is-sorting')).toBe(false);
+    document.elementFromPoint = original;
+    host.remove();
   });
 
-  it('ignores a drag that does not start on a handle', () => {
+  it('ignores a press that does not start on a handle', () => {
     const { fixture, host } = render();
-    host.querySelector('li')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
-    host.querySelectorAll('li')[2]!.dispatchEvent(new Event('dragover', { bubbles: true }));
+    host
+      .querySelector('li')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2 }));
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId: 2, clientX: 50, clientY: 50 }),
+    );
+    expect(host.querySelector('.sortable-ghost')).toBeNull();
     expect(fixture.componentInstance.items()).toEqual(['a', 'b', 'c']);
   });
 });

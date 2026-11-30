@@ -14,6 +14,8 @@ import {
 } from '@angular/core';
 import type { AdminWork, WorkVersion } from '@portfolio/shared-types/admin';
 
+import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
+
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
 import { ToolChipsComponent } from '@features/admin/components/tool-chips/tool-chips.component';
 import {
@@ -177,7 +179,13 @@ export class WorkDrawerComponent {
       this.tab.set(this.startTab());
       this.dialog().nativeElement.showModal();
     });
-    inject(DestroyRef).onDestroy(() => void this.flush());
+    // The page under the drawer must not move: the drawer's own scroll wins.
+    const scroll = inject(SmoothScrollService);
+    scroll.pause();
+    inject(DestroyRef).onDestroy(() => {
+      scroll.resume();
+      void this.flush();
+    });
   }
 
   protected select(tab: DrawerTab): void {

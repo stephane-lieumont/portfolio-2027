@@ -1,4 +1,10 @@
-<dialog #dialog class="drawer" aria-labelledby="page-drawer-title" (cancel)="cancel($event)">
+<dialog
+  #dialog
+  class="drawer"
+  data-lenis-prevent
+  aria-labelledby="page-drawer-title"
+  (cancel)="cancel($event)"
+>
   <header class="drawer__head">
     <div class="drawer__heading">
       <p class="drawer__kind">
@@ -122,7 +128,6 @@
                       type="button"
                       class="grip"
                       data-handle
-                      draggable="true"
                       [attr.aria-label]="
                         'Déplacer le chiffre clé ' + (i + 1) + ' (flèches haut et bas)'
                       "
@@ -177,7 +182,6 @@
                         type="button"
                         class="grip"
                         data-handle
-                        draggable="true"
                         [attr.aria-label]="'Déplacer ' + entry.name + ' (flèches haut et bas)'"
                       >
                         ⋮⋮
@@ -219,7 +223,6 @@
                               type="button"
                               class="grip"
                               data-handle
-                              draggable="true"
                               [attr.aria-label]="'Déplacer le point ' + (j + 1)"
                             >
                               ⋮⋮

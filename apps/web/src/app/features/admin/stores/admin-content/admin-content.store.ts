@@ -48,15 +48,22 @@ export class AdminContentStore {
   readonly pendingPages = computed(() => this.pages().filter((page) => page.draft !== null));
   readonly pendingCount = computed(() => this.pending().length + this.pendingPages().length);
 
-  readonly content = computed((): SiteContent => {
-    const live = this.view() === 'live';
+  /** What the page shows: the drafts, or what is online when `view` asks for it. */
+  readonly content = computed(() => this.contentOf(this.view()));
+  /** What visitors see, to tell what the drafts change. */
+  readonly live = computed(() => this.contentOf('live'));
+
+  private contentOf(view: AdminView): SiteContent {
+    const live = view === 'live';
     const shown = (work: AdminWork) => (live ? work.published?.visible === true : true);
     const projects: Project[] = [];
     const artworks: Artwork[] = [];
     for (const work of this.works().filter(shown)) {
-      if (work.kind === 'dev')
+      if (work.kind === 'dev') {
         projects.push(live && work.published ? work.published.preview : work.preview);
-      else artworks.push(live && work.published ? work.published.preview : work.preview);
+      } else {
+        artworks.push(live && work.published ? work.published.preview : work.preview);
+      }
     }
     const pages = (live ? this.pagesLive() : this.pagesPreview()) ?? {
       worlds: PUBLISHED_CONTENT.worlds,
@@ -65,7 +72,7 @@ export class AdminContentStore {
       contact: PUBLISHED_CONTENT.contact,
     };
     return { ...PUBLISHED_CONTENT, ...pages, projects, artworks };
-  });
+  }
 
   work(id: string): AdminWork | undefined {
     return this.works().find((work) => work.id === id);

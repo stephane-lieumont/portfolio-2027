@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import type { Tool } from '@portfolio/shared-types';
 
 import { toolView } from '@core/data/tool-marks/tool-marks';
+import { SortableDirective, moved } from '@features/admin/directives/sortable/sortable.directive';
 
 /**
  * The tools a work credits, in order: picked by search, reordered by dragging
@@ -10,26 +11,24 @@ import { toolView } from '@core/data/tool-marks/tool-marks';
  */
 @Component({
   selector: 'app-tool-chips',
+  imports: [SortableDirective],
   template: `
-    <ol class="chips" aria-label="Outils retenus, dans l’ordre">
+    <ol
+      class="chips"
+      aria-label="Outils retenus, dans l’ordre"
+      appSortable
+      (reorder)="changed.emit(moved(value(), $event))"
+    >
       @for (tool of chosen(); track tool.id; let i = $index) {
-        <li
-          class="chip"
-          [class.is-dragged]="dragged() === i"
-          (dragover)="over($event, i)"
-          (drop)="dropped($event)"
-        >
+        <li class="chip" [attr.data-index]="i">
           <button
             type="button"
             class="chip__handle"
-            draggable="true"
+            data-handle
             [attr.aria-label]="
               'Déplacer ' + tool.label + ', position ' + (i + 1) + ' sur ' + chosen().length
             "
             aria-describedby="chips-help"
-            (dragstart)="start($event, i)"
-            (dragend)="dragged.set(null)"
-            (keydown)="key($event, i)"
           >
             ⋮⋮
           </button>
@@ -90,7 +89,7 @@ export class ToolChipsComponent {
   readonly changed = output<readonly string[]>();
 
   protected readonly query = signal('');
-  protected readonly dragged = signal<number | null>(null);
+  protected readonly moved = moved;
 
   protected readonly chosen = computed(() =>
     this.value().flatMap((id) => {
@@ -125,46 +124,5 @@ export class ToolChipsComponent {
 
   protected remove(index: number): void {
     this.changed.emit(this.value().filter((_, i) => i !== index));
-  }
-
-  protected start(event: DragEvent, index: number): void {
-    this.dragged.set(index);
-    event.dataTransfer?.setData('text/plain', String(index));
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-  }
-
-  protected over(event: DragEvent, index: number): void {
-    const from = this.dragged();
-    if (from === null) return;
-    event.preventDefault();
-    if (from !== index) {
-      this.move(from, index);
-      this.dragged.set(index);
-    }
-  }
-
-  protected dropped(event: DragEvent): void {
-    event.preventDefault();
-    this.dragged.set(null);
-  }
-
-  protected key(event: KeyboardEvent, index: number): void {
-    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    const to = index + step;
-    if (to < 0 || to >= this.value().length) return;
-    this.move(index, to);
-    // The list re-renders: the handle that moved keeps the focus.
-    const list =
-      event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('ol') : null;
-    setTimeout(() => list?.querySelectorAll<HTMLButtonElement>('.chip__handle')[to]?.focus());
-  }
-
-  private move(from: number, to: number): void {
-    const next = [...this.value()];
-    const [tool] = next.splice(from, 1);
-    if (tool !== undefined) next.splice(to, 0, tool);
-    this.changed.emit(next);
   }
 }

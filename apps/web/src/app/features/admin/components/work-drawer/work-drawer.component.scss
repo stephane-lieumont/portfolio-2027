@@ -147,6 +147,7 @@
   .drawer__body {
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 16px 20px 24px;
   }
 
@@ -475,6 +476,37 @@
     &:focus-visible {
       outline: 2px solid var(--adm-accent);
       outline-offset: 2px;
+    }
+  }
+
+  // ---- dragging: the item follows the pointer, a gap stays where it goes ----
+  [data-handle] {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .is-sorting,
+  .is-sorting * {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .sortable-ghost {
+    box-sizing: border-box;
+    border-color: var(--adm-accent);
+    background: var(--adm-panel-2);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 45%);
+    rotate: -1.5deg;
+    scale: 1.03;
+    opacity: 0.96;
+  }
+
+  .sortable-placeholder {
+    outline: 1.5px dashed var(--adm-accent);
+    outline-offset: -1.5px;
+
+    > * {
+      visibility: hidden;
     }
   }
 

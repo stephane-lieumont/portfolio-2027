@@ -15,6 +15,7 @@ import {
 import type { PageVersion } from '@portfolio/shared-types/admin';
 
 import { toolView } from '@core/data/tool-marks/tool-marks';
+import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
 import { ToolChipsComponent } from '@features/admin/components/tool-chips/tool-chips.component';
 import {
@@ -169,7 +170,13 @@ export class PageDrawerComponent {
       this.reset();
       this.dialog().nativeElement.showModal();
     });
-    inject(DestroyRef).onDestroy(() => void this.flush());
+    // The page under the drawer must not move: the drawer's own scroll wins.
+    const scroll = inject(SmoothScrollService);
+    scroll.pause();
+    inject(DestroyRef).onDestroy(() => {
+      scroll.resume();
+      void this.flush();
+    });
   }
 
   protected select(tab: Tab): void {

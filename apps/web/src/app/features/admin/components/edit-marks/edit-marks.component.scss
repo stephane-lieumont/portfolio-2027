@@ -192,6 +192,18 @@ html:has(.adm) {
   }
 }
 
+// What the drafts change, highlighted as in the prototype.
+html:has(.adm) .adm-changed {
+  border-radius: 3px;
+  background: rgb(242 196 84 / 14%);
+  box-shadow: 0 0 0 4px rgb(242 196 84 / 14%);
+}
+
+:root[data-world='cgi']:has(.adm) .adm-changed {
+  background: rgb(18 16 15 / 10%);
+  box-shadow: 0 0 0 4px rgb(18 16 15 / 10%);
+}
+
 // On the orange 3D ground the admin's orange vanishes: its controls turn dark.
 :root[data-world='cgi']:has(.adm) {
   [data-work]:hover,

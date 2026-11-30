@@ -1,4 +1,7 @@
+import type { WorldKey } from '@portfolio/shared-types';
 import type { AdminWork } from '@portfolio/shared-types/admin';
+
+import type { SiteContent } from '@core/stores/content/content.store';
 
 import type { Section } from '@features/admin/utils/page-form/page-form';
 
@@ -100,5 +103,96 @@ export function decorateSections(root: ParentNode): void {
     const pencil = appendPencil(element);
     pencil.setAttribute('aria-label', label);
     pencil.dataset['label'] = label;
+  }
+}
+
+/** Two values the same, for a comparison of content. */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function mark(element: Element | null | undefined, changed: boolean): void {
+  if (element && element.classList.contains('adm-changed') !== changed) {
+    element.classList.toggle('adm-changed', changed);
+  }
+}
+
+/**
+ * Highlights what the drafts change on the page, as the prototype does: each
+ * text, list or figure that differs from what is online, and every new work.
+ */
+export function markChanges(
+  root: ParentNode,
+  shown: SiteContent,
+  live: SiteContent,
+  works: readonly AdminWork[],
+  world: WorldKey,
+): void {
+  mark(
+    root.querySelector('.top__who-text'),
+    !same(shown.settings.roleLine, live.settings.roleLine),
+  );
+
+  const page = shown.worlds[world];
+  const online = live.worlds[world];
+  mark(
+    root.querySelector('app-world-hero .eyebrow'),
+    !same(page.eyebrowTools, online.eyebrowTools),
+  );
+  mark(
+    root.querySelector('app-world-hero .word'),
+    !same([page.roleWord, page.roleAccents], [online.roleWord, online.roleAccents]),
+  );
+  mark(root.querySelector('.text > .lede'), !same(page.lede, online.lede));
+  mark(root.querySelector('.text app-scrub-sentence'), !same(page.scrub, online.scrub));
+  root.querySelectorAll('.facts__row').forEach((row, i) => {
+    mark(row, !same(page.facts[i], online.facts[i]));
+  });
+
+  const entries = (content: SiteContent) =>
+    content.stack
+      .filter((entry) => entry.domain === world)
+      .map((entry) => ({ tool: entry.tool.id, points: entry.points }));
+  const stack = entries(shown);
+  const stackOnline = entries(live);
+  mark(
+    root.querySelector('app-world-stack .marks'),
+    !same(
+      stack.map((entry) => entry.tool),
+      stackOnline.map((entry) => entry.tool),
+    ),
+  );
+  // Each tool's points against the same tool online, wherever it now sits.
+  root.querySelectorAll('app-world-stack .mastery__list').forEach((list, i) => {
+    const entry = stack[i];
+    const before = stackOnline.find((candidate) => candidate.tool === entry?.tool);
+    mark(list, !same(entry, before));
+  });
+
+  for (const work of works) {
+    const card = root.querySelector(`[data-work="${work.id}"]`);
+    if (!card) continue;
+    const before = work.published?.preview;
+    if (!before) {
+      mark(card, true);
+      continue;
+    }
+    const after = work.preview;
+    mark(card.querySelector('.row__title'), !same(after.title, before.title));
+    mark(card.querySelector('.row__year'), !same(after.releasedAt, before.releasedAt));
+    mark(
+      card.querySelector('.row__tools'),
+      !same(
+        'technologies' in after ? after.technologies : after.software,
+        'technologies' in before ? before.technologies : before.software,
+      ),
+    );
+    if ('role' in after && 'role' in before) {
+      mark(
+        card.querySelector('.row__role'),
+        !same(
+          [after.role, after.series, after.startedAt],
+          [before.role, before.series, before.startedAt],
+        ),
+      );
+    }
   }
 }
