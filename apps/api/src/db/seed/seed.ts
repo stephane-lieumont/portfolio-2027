@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 
 import { type ContentRecords, resolveContent } from '../../lib/resolve-content/resolve-content.ts';
 import type { Db } from '../open-database.ts';
-import { mediaAssets, stack, tools, works } from '../schema.ts';
+import { mediaAssets, stack, tools, workVersions, works } from '../schema.ts';
 
 export interface SeedReport {
   readonly written: number;
@@ -19,7 +19,8 @@ const differs = (columns: readonly string[]) =>
  * so one broken record leaves the database as it was. Running it twice changes
  * nothing: rows are matched on their id, and an unchanged one keeps its
  * `updated_at`, which is what the back office compares with the last build
- * (spec 03). It never deletes (ADR-0022).
+ * (spec 03). It never deletes (ADR-0022), and leaves the works alone once
+ * the back office has published one.
  */
 export function seedContent(db: Db, content: ContentRecords, now = new Date()): SeedReport {
   resolveContent(content);
@@ -83,10 +84,15 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .run().changes;
     }
 
-    const records = [
-      ...content.projects.map((document) => ({ kind: 'dev' as const, document })),
-      ...content.artworks.map((document) => ({ kind: 'cgi' as const, document })),
-    ];
+    // From its first publication the back office owns the works: rewriting one
+    // would undo an edit, inserting one would bring back a deleted work.
+    const ownedByTheBackOffice = tx.select().from(workVersions).limit(1).get() !== undefined;
+    const records = ownedByTheBackOffice
+      ? []
+      : [
+          ...content.projects.map((document) => ({ kind: 'dev' as const, document })),
+          ...content.artworks.map((document) => ({ kind: 'cgi' as const, document })),
+        ];
     for (const { kind, document } of records) {
       const fields = {
         kind,

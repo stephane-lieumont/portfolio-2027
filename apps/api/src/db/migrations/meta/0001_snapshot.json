@@ -82,9 +82,7 @@
       "indexes": {
         "media_assets_object_key_unique": {
           "name": "media_assets_object_key_unique",
-          "columns": [
-            "object_key"
-          ],
+          "columns": ["object_key"],
           "isUnique": true
         }
       },

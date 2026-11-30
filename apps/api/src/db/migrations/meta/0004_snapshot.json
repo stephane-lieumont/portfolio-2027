@@ -102,9 +102,7 @@
       "indexes": {
         "media_assets_key_unique": {
           "name": "media_assets_key_unique",
-          "columns": [
-            "key"
-          ],
+          "columns": ["key"],
           "isUnique": true
         }
       },
@@ -169,10 +167,7 @@
       "indexes": {
         "stack_tool_domain_unique": {
           "name": "stack_tool_domain_unique",
-          "columns": [
-            "tool_id",
-            "domain"
-          ],
+          "columns": ["tool_id", "domain"],
           "isUnique": true
         }
       },
@@ -181,12 +176,8 @@
           "name": "stack_tool_id_tools_id_fk",
           "tableFrom": "stack",
           "tableTo": "tools",
-          "columnsFrom": [
-            "tool_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tool_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -244,9 +235,7 @@
       "indexes": {
         "tools_slug_unique": {
           "name": "tools_slug_unique",
-          "columns": [
-            "slug"
-          ],
+          "columns": ["slug"],
           "isUnique": true
         }
       },
@@ -255,12 +244,8 @@
           "name": "tools_icon_id_media_assets_id_fk",
           "tableFrom": "tools",
           "tableTo": "media_assets",
-          "columnsFrom": [
-            "icon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["icon_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -347,27 +332,17 @@
       "indexes": {
         "works_kind_slug_fr_unique": {
           "name": "works_kind_slug_fr_unique",
-          "columns": [
-            "kind",
-            "slug_fr"
-          ],
+          "columns": ["kind", "slug_fr"],
           "isUnique": true
         },
         "works_kind_slug_en_unique": {
           "name": "works_kind_slug_en_unique",
-          "columns": [
-            "kind",
-            "slug_en"
-          ],
+          "columns": ["kind", "slug_en"],
           "isUnique": true
         },
         "works_kind_status_released_idx": {
           "name": "works_kind_status_released_idx",
-          "columns": [
-            "kind",
-            "status",
-            "released_at"
-          ],
+          "columns": ["kind", "status", "released_at"],
           "isUnique": false
         }
       },

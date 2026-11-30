@@ -1,4 +1,5 @@
 import { projectRecordSchema } from '@portfolio/shared-types/project';
+import { eq } from 'drizzle-orm';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { type OpenDatabase, openDatabase } from '../open-database.ts';
-import { mediaAssets, stack, tools, works } from '../schema.ts';
+import { mediaAssets, stack, tools, workVersions, works } from '../schema.ts';
 import { ARTWORKS, PROJECTS } from './content.ts';
 import { MEDIA } from './media.ts';
 import { seedContent } from './seed.ts';
@@ -103,6 +104,32 @@ describe('seedContent', () => {
     assert.deepEqual(projectRecordSchema.parse(row?.document).title, retitled.title);
     assert.equal(row?.updatedAt, '2026-11-16T10:00:00.000Z');
     assert.equal(row?.publishedAt, '2026-11-15T10:00:00.000Z');
+  });
+
+  it('leaves the works alone once the back office has published one', () => {
+    seedContent(database.db, content);
+    const [first, ...others] = PROJECTS;
+    database.db.delete(works).where(eq(works.id, others[0].id)).run();
+    database.db
+      .insert(workVersions)
+      .values({
+        id: '00000000-0000-4000-8000-000000000000',
+        kind: 'dev',
+        workId: first.id,
+        document: first,
+        publishedAt: '2026-12-01T10:00:00.000Z',
+      })
+      .run();
+
+    const retitled = { ...first, title: { fr: 'Nouveau titre', en: 'New title' } };
+    seedContent(database.db, { ...content, projects: [retitled, ...others] });
+
+    const row = rows().find((r) => r.id === first.id);
+    assert.deepEqual(projectRecordSchema.parse(row?.document).title, first.title);
+    assert.equal(
+      rows().find((r) => r.id === others[0].id),
+      undefined,
+    );
   });
 
   it('writes nothing when one record breaks its schema, and names it', () => {

@@ -1,5 +1,4 @@
 import { LOCALES } from '@portfolio/shared-types/localized';
-import type { MediaAsset } from '@portfolio/shared-types/media';
 import {
   type WorkKind,
   artworkRecordSchema,
@@ -11,11 +10,10 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import type { Db } from '../db/open-database.ts';
-import { mediaAssets, stack, tools, works } from '../db/schema.ts';
+import { loadReferences } from '../db/load-references.ts';
+import { stack, works } from '../db/schema.ts';
 import {
   type References,
-  referencesOf,
   resolveArtwork,
   resolveProject,
   resolveStackEntry,
@@ -24,36 +22,6 @@ import {
 
 const slugParamsSchema = z.object({ locale: z.enum(LOCALES), slug: z.string() });
 const stackQuerySchema = z.object({ domain: worldKeySchema.optional() });
-
-/** Every asset and tool, which records point at by id: a few dozen rows, read whole. */
-function loadReferences(db: Db): References {
-  const media = db
-    .select({
-      id: mediaAssets.id,
-      purpose: mediaAssets.purpose,
-      storage: mediaAssets.storage,
-      key: mediaAssets.key,
-      contentType: mediaAssets.contentType,
-      width: mediaAssets.width,
-      height: mediaAssets.height,
-      alt: mediaAssets.alt,
-      averageColor: mediaAssets.averageColor,
-      variants: mediaAssets.variants,
-    })
-    .from(mediaAssets)
-    .all()
-    .map(({ averageColor, variants, ...asset }): MediaAsset => ({
-      ...asset,
-      ...(averageColor ? { averageColor } : {}),
-      ...(variants ? { variants } : {}),
-    }));
-  const toolRecords = db
-    .select({ id: tools.id, slug: tools.slug, label: tools.label, icon: tools.icon })
-    .from(tools)
-    .orderBy(sql`rowid`)
-    .all();
-  return referencesOf(media, toolRecords);
-}
 
 /**
  * The public, read-only routes the site is prerendered from (ADR-0008,
@@ -67,7 +35,8 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
     reply.header('cache-control', 'no-cache');
   });
 
-  const published = (kind: WorkKind) => and(eq(works.kind, kind), eq(works.status, 'published'));
+  const published = (kind: WorkKind) =>
+    and(eq(works.kind, kind), eq(works.status, 'published'), eq(works.visible, true));
 
   function serveWorks<T>(
     path: string,
