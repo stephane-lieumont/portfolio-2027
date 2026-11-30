@@ -137,6 +137,15 @@ export const routes: Routes = [
         (m) => m.LegalNoticeComponent,
       ),
   },
+  // The back office (ADR-0019, ADR-0026): the same address in both trees,
+  // rendered in the browser only, never indexed. Its interface is French.
+  {
+    path: 'admin',
+    title: 'Administration',
+    data: { page: 'admin', noindex: true },
+    loadComponent: () =>
+      import('@features/admin/views/admin/admin.component').then((m) => m.AdminComponent),
+  },
   // A real page rather than a redirect home. Redirecting hides dead links
   // instead of reporting them, and it is what the current site does — every
   // wrong address silently becomes the home page. It is prerendered once, at

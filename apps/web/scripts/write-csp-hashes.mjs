@@ -10,8 +10,9 @@ import { cspInlineScriptsConf, inlineScriptHashes } from './csp-hashes.mjs';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'web');
 const browser = join(dist, 'browser');
 
-const files = (await readdir(browser, { recursive: true })).filter(
-  (file) => file.endsWith('.html') && !file.endsWith('index.csr.html'),
+// The client shells too: nginx serves them for the back office (ADR-0026).
+const files = (await readdir(browser, { recursive: true })).filter((file) =>
+  file.endsWith('.html'),
 );
 const pages = await Promise.all(
   files.map(async (file) => inlineScriptHashes(await readFile(join(browser, file), 'utf8'))),

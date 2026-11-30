@@ -37,3 +37,6 @@ apps/web/src/app/core/data/content/content.generated.ts
 # Playwright output (apps/e2e)
 test-results/
 playwright-report/
+
+# The back-office prototype, served locally only; never part of a build
+apps/web/public/admin-proto*

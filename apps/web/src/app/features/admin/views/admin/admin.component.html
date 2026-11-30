@@ -1,0 +1,72 @@
+<section class="admin" aria-labelledby="admin-title">
+  <p class="mono">Administration</p>
+
+  @switch (session.state()) {
+    @case ('checking') {
+      <h1 class="admin__title" id="admin-title">Connexion</h1>
+      <p class="admin__lede" role="status">Vérification de la session…</p>
+    }
+    @case ('signed-in') {
+      <h1 class="admin__title" id="admin-title">Connecté</h1>
+      <p class="admin__lede">
+        Session ouverte pour <strong>{{ session.email() }}</strong
+        >. L’édition du site arrive avec la prochaine étape.
+      </p>
+      <button type="button" class="admin__submit" (click)="signOut()">Se déconnecter</button>
+    }
+    @case ('signed-out') {
+      <h1 class="admin__title" id="admin-title">Connexion</h1>
+      <p class="admin__lede">
+        Email, mot de passe, puis le code à six chiffres de ton application.
+      </p>
+
+      <form class="form" (submit)="submit($event)" [attr.aria-busy]="pending()">
+        <div class="form__field">
+          <label class="mono" for="admin-email">Email</label>
+          <input
+            class="form__control"
+            id="admin-email"
+            name="email"
+            type="email"
+            autocomplete="username"
+            required
+            [attr.aria-describedby]="error() ? 'admin-error' : null"
+          />
+        </div>
+        <div class="form__field">
+          <label class="mono" for="admin-password">Mot de passe</label>
+          <input
+            class="form__control"
+            id="admin-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            [attr.aria-describedby]="error() ? 'admin-error' : null"
+          />
+        </div>
+        <div class="form__field">
+          <label class="mono" for="admin-code">Code de l’application</label>
+          <input
+            #code
+            class="form__control form__control--code"
+            id="admin-code"
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9 ]{6,7}"
+            maxlength="7"
+            required
+            [attr.aria-describedby]="error() ? 'admin-error' : null"
+          />
+        </div>
+
+        <p class="form__error" id="admin-error" role="alert">{{ error() }}</p>
+
+        <button class="admin__submit" type="submit" [disabled]="pending()">
+          {{ pending() ? 'Connexion…' : 'Se connecter' }}
+        </button>
+      </form>
+    }
+  }
+</section>

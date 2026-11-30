@@ -3,5 +3,6 @@
 !nginx/nginx.conf
 !dist/web/nginx/csp-inline-scripts.conf
 !dist/web/browser
-dist/web/browser/**/index.csr.html
+# The back-office prototype is local only; the client shells stay: nginx serves them for /admin.
+dist/web/browser/admin-proto*
 dist/web/browser/**/README.md
