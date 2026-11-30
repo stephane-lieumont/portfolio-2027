@@ -10,6 +10,7 @@ import {
   projectRecordSchema,
   workKindSchema,
 } from '@portfolio/shared-types/project';
+import { type LegalPage, legalPageSchema } from '@portfolio/shared-types/legal';
 import { expertisePointSchema, type StackEntry } from '@portfolio/shared-types/stack';
 import type { Tool } from '@portfolio/shared-types/tool';
 import {
@@ -111,6 +112,7 @@ export interface PagesPreview {
   readonly stack: readonly StackEntry[];
   readonly settings: SiteSettings;
   readonly contact: ContactPage;
+  readonly legal: LegalPage;
 }
 
 export interface AdminContent {
@@ -156,6 +158,7 @@ export const pageKeySchema = z.enum([
   'stack-cgi',
   'settings',
   'contact',
+  'legal',
 ]);
 export type PageKey = z.infer<typeof pageKeySchema>;
 
@@ -185,6 +188,7 @@ const pageSchemas = {
   'stack-cgi': stackSectionSchema.strict(),
   settings: siteSettingsSchema.omit({ updatedAt: true }).strict(),
   contact: contactPageSchema.omit({ updatedAt: true }).strict(),
+  legal: legalPageSchema.omit({ updatedAt: true }).strict(),
 } as const;
 
 function issuesWith(schema: z.ZodType, document: unknown): WorkIssue[] {

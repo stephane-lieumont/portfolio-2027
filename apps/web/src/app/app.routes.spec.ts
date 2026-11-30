@@ -34,14 +34,19 @@ describe('routes', () => {
     }
   });
 
-  it('loads the back office as a separate chunk, whose pages are the world pages', async () => {
+  it('loads the back office as a separate chunk, whose pages are the site’s own', async () => {
     const admin = routes.find((route) => route.path === 'admin');
     const children = await admin?.loadChildren?.();
     expect(Array.isArray(children)).toBe(true);
     const [shell] = Array.isArray(children) ? children : [];
-    const worlds = (shell?.children ?? []).filter((child) => child.loadComponent);
-    expect(worlds.map((child) => child.data?.['world'])).toEqual(['dev', 'cgi']);
-    for (const world of worlds) expect(await world.loadComponent!()).toBeTruthy();
+    const pages = (shell?.children ?? []).filter((child) => child.loadComponent);
+    expect(pages.map((child) => child.path)).toEqual([
+      'developpeur',
+      'contact',
+      'mentions-legales',
+      'graphisme-3d',
+    ]);
+    for (const page of pages) expect(await page.loadComponent!()).toBeTruthy();
   });
 
   it('reports dead links instead of hiding them', () => {

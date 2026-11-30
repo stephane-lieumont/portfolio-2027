@@ -283,6 +283,124 @@
                 (changed)="set(['roleLine'], $event)"
               />
             }
+            @case ('legal') {
+              <app-bilingual-field
+                label="Titre"
+                [max]="60"
+                [value]="pairAt(['title'])"
+                [issues]="issuesAt(shownIssues(), 'title')"
+                (changed)="set(['title'], $event)"
+              />
+              <app-bilingual-field
+                label="Introduction"
+                [max]="200"
+                [multiline]="true"
+                [value]="pairAt(['lede'])"
+                [issues]="issuesAt(shownIssues(), 'lede')"
+                (changed)="set(['lede'], $event)"
+              />
+              <p class="field__hint">
+                Un lien s’écrit [texte](adresse), par exemple [le formulaire de contact](/contact).
+              </p>
+              <ol class="steps" appSortable (reorder)="reorderList(['sections'], $event)">
+                @for (section of sections(); track $index; let i = $index) {
+                  <li class="stack-item" [attr.data-index]="i">
+                    <div class="stack-item__head stack-item__head--plain">
+                      <button
+                        type="button"
+                        class="grip"
+                        data-handle
+                        [attr.aria-label]="'Déplacer la section ' + (section.heading.fr || i + 1)"
+                      >
+                        ⋮⋮
+                      </button>
+                      <span
+                        ><strong>{{ section.heading.fr || 'Nouvelle section' }}</strong>
+                        <small>{{ section.paragraphs.length }} paragraphe(s)</small></span
+                      >
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        [attr.aria-expanded]="open().has(i)"
+                        aria-label="Modifier la section"
+                        (click)="toggle(i)"
+                      >
+                        {{ open().has(i) ? '▾' : '▸' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        aria-label="Supprimer la section"
+                        [disabled]="sections().length <= 2"
+                        (click)="removeFrom(['sections'], i)"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    @if (open().has(i)) {
+                      <app-bilingual-field
+                        label="Titre de la section"
+                        [max]="60"
+                        [value]="section.heading"
+                        (changed)="set(['sections', i, 'heading'], $event)"
+                      />
+                      <label class="check">
+                        <input
+                          type="checkbox"
+                          [checked]="section.list"
+                          (change)="setChecked(['sections', i, 'list'], $event)"
+                        />
+                        En liste à puces (comme les crédits)
+                      </label>
+                      <ol
+                        class="steps"
+                        appSortable
+                        (reorder)="reorderList(['sections', i, 'paragraphs'], $event)"
+                      >
+                        @for (paragraph of section.paragraphs; track $index; let j = $index) {
+                          <li class="steps__item steps__item--sortable" [attr.data-index]="j">
+                            <button
+                              type="button"
+                              class="grip"
+                              data-handle
+                              [attr.aria-label]="'Déplacer le paragraphe ' + (j + 1)"
+                            >
+                              ⋮⋮
+                            </button>
+                            <app-bilingual-field
+                              [label]="'Paragraphe ' + (j + 1)"
+                              [max]="700"
+                              [multiline]="true"
+                              [value]="paragraph"
+                              (changed)="set(['sections', i, 'paragraphs', j], $event)"
+                            />
+                            <button
+                              type="button"
+                              class="icon-btn"
+                              [attr.aria-label]="'Supprimer le paragraphe ' + (j + 1)"
+                              [disabled]="section.paragraphs.length <= 1"
+                              (click)="removeFrom(['sections', i, 'paragraphs'], j)"
+                            >
+                              ✕
+                            </button>
+                          </li>
+                        }
+                      </ol>
+                      <button
+                        type="button"
+                        class="chip-add"
+                        (click)="addTo(['sections', i, 'paragraphs'], blankParagraph())"
+                      >
+                        + Ajouter un paragraphe
+                      </button>
+                    }
+                  </li>
+                }
+              </ol>
+              <button type="button" class="chip-add" (click)="addSection()">
+                + Ajouter une section
+              </button>
+            }
             @case ('contact') {
               <app-bilingual-field
                 label="Titre"

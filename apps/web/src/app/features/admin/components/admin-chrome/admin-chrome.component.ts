@@ -45,6 +45,7 @@ const CGI = SECTIONS.cgi[SITE_LOCALE];
 
 /** A work's name in the admin, whatever is filled yet. */
 const PAGE_PARTS: readonly string[] = [
+  'legal',
   'hero',
   'intro',
   'stack',
@@ -104,7 +105,18 @@ export class AdminChromeComponent {
   protected readonly world = computed<WorkKind>(() =>
     this.url().split(/[/?#]/).includes(CGI) ? 'cgi' : 'dev',
   );
-  protected readonly paths = { dev: DEV, cgi: CGI };
+  protected readonly paths = {
+    dev: DEV,
+    cgi: CGI,
+    contact: SECTIONS.contact[SITE_LOCALE],
+    legal: SECTIONS.legal[SITE_LOCALE],
+  };
+  protected readonly page = computed(() => {
+    const segments = this.url().split(/[/?#]/);
+    return (['contact', 'legal', 'cgi', 'dev'] as const).find((key) =>
+      segments.includes(this.paths[key]),
+    );
+  });
   protected readonly pendingRows = computed(() =>
     this.store.pending().map((work) => ({
       work,
@@ -200,11 +212,13 @@ export class AdminChromeComponent {
         open(id);
         return;
       }
-      // Links to the other world stay in edit mode; anything else leaves it.
+      // Links to the site's pages stay in edit mode.
       const link = event.target.closest('a[href]');
       if (!(link instanceof HTMLAnchorElement) || link.origin !== this.document.location.origin)
         return;
-      const world = [DEV, CGI].find((path) => link.pathname.split('/').includes(path));
+      const world = Object.values(this.paths).find((path) =>
+        link.pathname.split('/').includes(path),
+      );
       if (world) {
         event.preventDefault();
         event.stopPropagation();

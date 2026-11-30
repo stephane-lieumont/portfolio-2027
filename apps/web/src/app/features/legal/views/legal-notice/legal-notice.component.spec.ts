@@ -5,7 +5,7 @@ import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { languageCookie } from '@core/i18n/site-locale/site-locale';
-import { LegalNoticeComponent } from './legal-notice.component';
+import { LegalNoticeComponent, runsOf } from './legal-notice.component';
 
 let host: HTMLElement;
 
@@ -78,7 +78,7 @@ describe('LegalNoticeComponent', () => {
   it('names the cookie the language switch sets, and its one-year lifetime', () => {
     const [, name, lifetime] = /^(\w+)=\w+; Max-Age=(\d+);/.exec(languageCookie('en')) ?? [];
 
-    expect(host.querySelector('code')?.textContent).toBe(name);
+    expect(text()).toContain(`un cookie, ${name},`);
     expect(Number(lifetime) / 86_400).toBe(365);
     expect(text()).toContain('pendant un an');
   });
@@ -93,5 +93,24 @@ describe('LegalNoticeComponent', () => {
     document.body.removeChild(host);
 
     expect(results.violations).toEqual([]);
+  });
+});
+
+describe('runsOf', () => {
+  it('reads a paragraph into text and links, a French path going to this tree’s page', () => {
+    expect(
+      runsOf('Écrire via [le formulaire](/contact), ou [cnil.fr](https://www.cnil.fr/).'),
+    ).toEqual([
+      { kind: 'text', text: 'Écrire via ' },
+      { kind: 'page', text: 'le formulaire', path: '/contact' },
+      { kind: 'text', text: ', ou ' },
+      { kind: 'external', text: 'cnil.fr', href: 'https://www.cnil.fr/' },
+      { kind: 'text', text: '.' },
+    ]);
+    expect(runsOf('[x](/mentions-legales)')[0]).toEqual({
+      kind: 'page',
+      text: 'x',
+      path: '/mentions-legales',
+    });
   });
 });

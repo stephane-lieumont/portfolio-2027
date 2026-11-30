@@ -21,6 +21,20 @@ export const ADMIN_ROUTES: Routes = [
       { path: '', children: [] },
       { path: SECTIONS.dev[SITE_LOCALE], data: { world: 'dev' }, loadComponent: worldPage },
       {
+        path: SECTIONS.contact[SITE_LOCALE],
+        loadComponent: () =>
+          import('@features/contact/views/contact/contact.component').then(
+            (m) => m.ContactComponent,
+          ),
+      },
+      {
+        path: SECTIONS.legal[SITE_LOCALE],
+        loadComponent: () =>
+          import('@features/legal/views/legal-notice/legal-notice.component').then(
+            (m) => m.LegalNoticeComponent,
+          ),
+      },
+      {
         path: SECTIONS.cgi[SITE_LOCALE],
         data: { world: 'cgi' },
         loadComponent: worldPage,

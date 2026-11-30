@@ -2,6 +2,7 @@ import { Injectable, type Signal, computed, signal } from '@angular/core';
 import type {
   Artwork,
   ContactPage,
+  LegalPage,
   Project,
   SiteSettings,
   StackEntry,
@@ -13,6 +14,7 @@ import type {
 import {
   ARTWORKS,
   CONTACT_PAGE,
+  LEGAL_PAGE,
   PROJECTS,
   SITE_SETTINGS,
   STACK,
@@ -28,6 +30,7 @@ export interface SiteContent {
   readonly worlds: Readonly<Record<WorldKey, WorldPage>>;
   readonly contact: ContactPage;
   readonly settings: SiteSettings;
+  readonly legal: LegalPage;
 }
 
 export const PUBLISHED_CONTENT: SiteContent = {
@@ -38,6 +41,7 @@ export const PUBLISHED_CONTENT: SiteContent = {
   worlds: WORLD_PAGES,
   contact: CONTACT_PAGE,
   settings: SITE_SETTINGS,
+  legal: LEGAL_PAGE,
 };
 
 /**
@@ -54,6 +58,7 @@ export class ContentStore {
   readonly worlds = computed(() => this.content().worlds);
   readonly contact = computed(() => this.content().contact);
   readonly settings = computed(() => this.content().settings);
+  readonly legal = computed(() => this.content().legal);
 
   /** Edit mode's drafts, shown through every page until it hands back with null. */
   showDrafts(source: Signal<SiteContent> | null): void {

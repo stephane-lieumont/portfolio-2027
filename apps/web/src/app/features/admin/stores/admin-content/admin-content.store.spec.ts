@@ -15,6 +15,7 @@ const PAGES = {
   stack: PUBLISHED_CONTENT.stack,
   settings: PUBLISHED_CONTENT.settings,
   contact: PUBLISHED_CONTENT.contact,
+  legal: PUBLISHED_CONTENT.legal,
 };
 const record = {
   ...online,

@@ -31,7 +31,9 @@ import {
   type Doc,
   type PageTarget,
   blankFact,
+  blankParagraph,
   blankPoint,
+  blankSection,
   capitals,
   keyOf,
   listAt,
@@ -96,6 +98,7 @@ export class PageDrawerComponent {
     const fields: Readonly<Record<string, readonly string[]>> = {
       hero: ['eyebrowTools', 'roleWord', 'roleAccents'],
       intro: ['lede', 'scrub', 'facts'],
+      contact: ['title', 'lede', 'portraitCaption'],
     };
     const keep = fields[this.section()];
     return keep
@@ -150,6 +153,16 @@ export class PageDrawerComponent {
       };
     }),
   );
+  protected readonly sections = computed(() =>
+    listAt(this.doc(), ['sections']).map((section, i) => ({
+      heading: pairAt(this.doc(), ['sections', i, 'heading']),
+      list: valueAt(section, ['list']) === true,
+      paragraphs: listAt(this.doc(), ['sections', i, 'paragraphs']).map((_, j) =>
+        pairAt(this.doc(), ['sections', i, 'paragraphs', j]),
+      ),
+    })),
+  );
+  protected readonly blankParagraph = blankParagraph;
   protected readonly freeTools = computed(() => {
     const used = new Set(listAt(this.doc(), ['entries']).map((entry) => valueAt(entry, ['tool'])));
     return this.store
@@ -232,6 +245,16 @@ export class PageDrawerComponent {
       path,
       listAt(this.doc(), path).filter((_, i) => i !== index),
     );
+  }
+
+  protected setChecked(path: readonly (string | number)[], event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.set(path, event.target.checked);
+  }
+
+  protected addSection(): void {
+    const index = listAt(this.doc(), ['sections']).length;
+    this.addTo(['sections'], blankSection());
+    this.open.update((open) => new Set([...open, index]));
   }
 
   protected addFact(): void {

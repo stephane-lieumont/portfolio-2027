@@ -75,6 +75,7 @@ async function fromSeed() {
       },
       settings: { ...pages.SITE_SETTINGS, updatedAt },
       contact: { ...pages.CONTACT_PAGE, updatedAt },
+      legal: { ...pages.LEGAL_PAGE, updatedAt },
     },
   };
 }
@@ -85,6 +86,7 @@ function render({ projects, artworks, tools, stack, pages }, source) {
     'import type {',
     '  Artwork,',
     '  ContactPage,',
+    '  LegalPage,',
     '  Project,',
     '  SiteSettings,',
     '  StackEntry,',
@@ -106,6 +108,8 @@ function render({ projects, artworks, tools, stack, pages }, source) {
     `export const SITE_SETTINGS: SiteSettings = ${JSON.stringify(pages.settings, null, 2)};`,
     '',
     `export const CONTACT_PAGE: ContactPage = ${JSON.stringify(pages.contact, null, 2)};`,
+    '',
+    `export const LEGAL_PAGE: LegalPage = ${JSON.stringify(pages.legal, null, 2)};`,
     '',
   ].join('\n');
 }

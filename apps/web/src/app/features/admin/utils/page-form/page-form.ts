@@ -4,7 +4,7 @@ import type { WorldKey } from '@portfolio/shared-types';
 import type { Pair } from '@features/admin/utils/work-form/work-form';
 
 /** A part of a page edit mode puts a pencil on, as in the prototype. */
-export type Section = 'hero' | 'intro' | 'stack' | 'brand' | 'contact';
+export type Section = 'hero' | 'intro' | 'stack' | 'brand' | 'contact' | 'legal';
 
 export interface PageTarget {
   readonly section: Section;
@@ -15,6 +15,7 @@ export function keyOf({ section, world }: PageTarget): PageKey {
   if (section === 'stack') return world === 'cgi' ? 'stack-cgi' : 'stack-dev';
   if (section === 'brand') return 'settings';
   if (section === 'contact') return 'contact';
+  if (section === 'legal') return 'legal';
   return world === 'cgi' ? 'world-cgi' : 'world-dev';
 }
 
@@ -39,6 +40,8 @@ export function sectionTitle({ section, world }: PageTarget): { title: string; t
       return { title: 'Ligne du header', tab: 'Header' };
     case 'contact':
       return { title: 'Page contact', tab: 'Contact' };
+    case 'legal':
+      return { title: 'Mentions légales', tab: 'Mentions' };
   }
 }
 
@@ -57,6 +60,8 @@ export function pageTitle(key: PageKey): string {
       return 'Ligne du header';
     case 'contact':
       return 'Page contact';
+    case 'legal':
+      return 'Mentions légales';
   }
 }
 
@@ -104,6 +109,13 @@ export function setIn(doc: unknown, path: readonly (string | number)[], value: u
 
 /** A role word set in capitals as it is typed, as the schema wants it. */
 export const capitals = (text: string): string => text.toLocaleUpperCase('fr');
+
+export const blankSection = () => ({
+  heading: { fr: '', en: '' },
+  paragraphs: [{ fr: '', en: '' }],
+  list: false,
+});
+export const blankParagraph = () => ({ fr: '', en: '' });
 
 export const blankFact = () => ({ label: { fr: '', en: '' }, value: { fr: '', en: '' } });
 export const blankPoint = () => ({

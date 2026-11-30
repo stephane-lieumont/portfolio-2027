@@ -4,6 +4,7 @@ import {
   artworkRecordSchema,
   projectRecordSchema,
 } from '@portfolio/shared-types/project';
+import { legalPageSchema } from '@portfolio/shared-types/legal';
 import { stackEntryRecordSchema } from '@portfolio/shared-types/stack';
 import {
   contactPageSchema,
@@ -95,6 +96,7 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
       },
       settings: siteSettingsSchema.parse(document('settings')),
       contact: contactPageSchema.parse(document('contact')),
+      legal: legalPageSchema.parse(document('legal')),
     };
   });
 

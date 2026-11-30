@@ -16,7 +16,8 @@
     "./world": "./src/world.ts",
     "./contact": "./src/contact.ts",
     "./auth": "./src/auth.ts",
-    "./admin": "./src/admin.ts"
+    "./admin": "./src/admin.ts",
+    "./legal": "./src/legal.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

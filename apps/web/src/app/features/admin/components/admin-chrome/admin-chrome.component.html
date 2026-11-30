@@ -18,17 +18,31 @@
   <nav class="adm-bar__pages" aria-label="Pages">
     <a
       class="adm-btn"
-      [class.adm-btn--active]="world() === 'dev'"
+      [class.adm-btn--active]="page() === 'dev'"
       [routerLink]="['/admin', paths.dev]"
-      [attr.aria-current]="world() === 'dev' ? 'page' : null"
+      [attr.aria-current]="page() === 'dev' ? 'page' : null"
       >Développement</a
     >
     <a
       class="adm-btn"
-      [class.adm-btn--active]="world() === 'cgi'"
+      [class.adm-btn--active]="page() === 'cgi'"
       [routerLink]="['/admin', paths.cgi]"
-      [attr.aria-current]="world() === 'cgi' ? 'page' : null"
+      [attr.aria-current]="page() === 'cgi' ? 'page' : null"
       >Graphisme 3D</a
+    >
+    <a
+      class="adm-btn"
+      [class.adm-btn--active]="page() === 'contact'"
+      [routerLink]="['/admin', paths.contact]"
+      [attr.aria-current]="page() === 'contact' ? 'page' : null"
+      >Contact</a
+    >
+    <a
+      class="adm-btn"
+      [class.adm-btn--active]="page() === 'legal'"
+      [routerLink]="['/admin', paths.legal]"
+      [attr.aria-current]="page() === 'legal' ? 'page' : null"
+      >Mentions légales</a
     >
   </nav>
   <span class="adm-bar__spacer"></span>

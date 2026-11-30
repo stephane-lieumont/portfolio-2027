@@ -5,6 +5,7 @@ import {
   pagePublishIssues,
   stackSectionSchema,
 } from '@portfolio/shared-types/admin';
+import { legalPageSchema } from '@portfolio/shared-types/legal';
 import type { StackEntry } from '@portfolio/shared-types/stack';
 import {
   type WorldKey,
@@ -19,7 +20,7 @@ import type { z } from 'zod';
 import { type References, resolveTool } from '../../lib/resolve-content/resolve-content.ts';
 import type { Db } from '../open-database.ts';
 import { pageVersions, pages, stack } from '../schema.ts';
-import { CONTACT_PAGE, SITE_SETTINGS, WORLD_PAGES } from '../seed/pages.ts';
+import { CONTACT_PAGE, LEGAL_PAGE, SITE_SETTINGS, WORLD_PAGES } from '../seed/pages.ts';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Reader = Db | Tx;
@@ -29,6 +30,7 @@ export const STORED_PAGES = {
   'world-cgi': WORLD_PAGES.cgi,
   settings: SITE_SETTINGS,
   contact: CONTACT_PAGE,
+  legal: LEGAL_PAGE,
 } as const;
 
 const stackDomain = (key: PageKey): WorldKey | null =>
@@ -156,6 +158,12 @@ export function pagesPreview(
       (value) => contactPageSchema.parse(value),
       online('contact'),
       drafts.get('contact'),
+    ),
+    legal: overlay(
+      legalPageSchema,
+      (value) => legalPageSchema.parse(value),
+      online('legal'),
+      drafts.get('legal'),
     ),
   };
 }

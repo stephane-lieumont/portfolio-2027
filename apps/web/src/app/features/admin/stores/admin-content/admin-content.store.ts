@@ -70,6 +70,7 @@ export class AdminContentStore {
       stack: PUBLISHED_CONTENT.stack,
       settings: PUBLISHED_CONTENT.settings,
       contact: PUBLISHED_CONTENT.contact,
+      legal: PUBLISHED_CONTENT.legal,
     };
     return { ...PUBLISHED_CONTENT, ...pages, projects, artworks };
   }

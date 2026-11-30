@@ -91,6 +91,7 @@ const SECTIONS: readonly { selector: string; section: Section; label: string }[]
   { selector: '.body > .text', section: 'intro', label: 'Modifier la présentation' },
   { selector: 'app-world-stack > .stack', section: 'stack', label: 'Modifier la stack' },
   { selector: '.contact__head', section: 'contact', label: 'Modifier la page contact' },
+  { selector: 'article.legal', section: 'legal', label: 'Modifier les mentions légales' },
 ];
 
 /** Marks the page parts edit mode can open (`data-edit`), each with its pencil. Idempotent. */
@@ -165,6 +166,14 @@ export function markChanges(
     const entry = stack[i];
     const before = stackOnline.find((candidate) => candidate.tool === entry?.tool);
     mark(list, !same(entry, before));
+  });
+
+  mark(root.querySelector('.contact__title'), !same(shown.contact.title, live.contact.title));
+  mark(root.querySelector('.contact__lede'), !same(shown.contact.lede, live.contact.lede));
+  mark(root.querySelector('.legal__title'), !same(shown.legal.title, live.legal.title));
+  mark(root.querySelector('.legal__lede'), !same(shown.legal.lede, live.legal.lede));
+  root.querySelectorAll('.legal__section').forEach((section, i) => {
+    mark(section, !same(shown.legal.sections[i], live.legal.sections[i]));
   });
 
   for (const work of works) {

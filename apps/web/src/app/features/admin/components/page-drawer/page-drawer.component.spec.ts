@@ -61,6 +61,7 @@ async function saved(key: PageKey): Promise<Record<string, unknown>> {
       stack: PUBLISHED_CONTENT.stack,
       settings: PUBLISHED_CONTENT.settings,
       contact: PUBLISHED_CONTENT.contact,
+      legal: PUBLISHED_CONTENT.legal,
     },
   });
   await settle();
