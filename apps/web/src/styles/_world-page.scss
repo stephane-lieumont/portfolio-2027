@@ -221,9 +221,13 @@
 // closing it morphs the plate from or into its tile (spec 07 §9.4): the router
 // stamps `viewer`, the root crossfades, the plate travels.
 // ---------------------------------------------------------------------------
+// The kept gutter (classic scrollbars) lies outside the top layer, so neither
+// the dialog nor its backdrop reaches it: the root's ground paints it, and
+// would leave a strip of orange beside the viewer.
 html:has(.lb[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;
+  background: var(--world-dev-ground);
 }
 
 :root[data-vt='viewer']::view-transition-old(root) {

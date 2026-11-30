@@ -459,11 +459,21 @@ orange 368–375px and white 376–439px on the canvas. A Back at 300ms into
 that sweep switches to the new one (measured at t=367ms of the dev sweep:
 edge 1033px, white 1033–1074px, orange 1000–1032px). The contact wipe leaves
 its colour alone. A pixel-ratio change refits it as for the motes (unit-tested
-only: Chrome's DPR emulation fires neither the media query nor the observer). The copyright spine (bottom-left, vertical) has no ground of its
+only: Chrome's DPR emulation fires neither the media query nor the observer). Below 64rem the copyright is a plain footer
+closing the page (Stéphane, 2026-11-30: on a phone the spine sat 3px from the
+cards, the gutter being 16px at every width): in the flow, a hairline above,
+padded by the dock's clearance so the dock never covers it. From 64rem every page's side
+margin and the header's (`--page-gutter`) grow from 16px to 40px, so the spine
+has a lane of its own: text starts at 32px or more on every page, the spine's
+words end at 13px (the 3D mosaic stays full-bleed under it; its captions are
+inset by the gutter). The
+copyright spine (bottom-left, vertical) has no ground of its
 own and sits above everything (z-index 100, its own view-transition group,
 `pointer-events: none`): muted in the dev world, neutral 750 (#3a3633, 5.7:1)
 on the orange. Only the viewer's modal dialog covers it: the top layer wins by
-spec. Social dock fixed bottom-right,
+spec. The viewer paints the root's ground dark while open: with classic
+scrollbars the kept gutter (15px) lies outside the top layer and showed a strip
+of orange beside it (2026-11-30). Social dock fixed bottom-right,
 always visible as on the mockup: contact icon to `/contact`, LinkedIn,
 GitHub, ArtStation, CV, no mailto; `scroll-padding-block-end` keeps focus
 clear of it. A direct load leaves focus alone (first Tab is the skip link);
@@ -1162,10 +1172,10 @@ The stack's marks need SVG logos (ADR-0012); the mockup used Simple Icons
 values ship as they are; each failure below was measured at the worst pixel
 on the production build (1440 and 390), and is to be fixed later.
 
-| Where                                                                       | Measured                                                                                                                                      | Requirement                                            |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Copyright spine over the 3D mosaic (it sits above everything, per Stéphane) | 1.00:1 over a dark render (5.70:1 on bare orange); dev world 5.26:1 at 1440, 1.02:1 worst pixel at 390 (a few bright pixels passing under it) | 4.5:1                                                  |
-| Inactive stack marks: icon at 50% opacity, 3D world                         | ≈2.9:1 (label stays 5.67:1)                                                                                                                   | 3:1 for graphics, if the icon is held to carry meaning |
+| Where                                                                                   | Measured                                                                                                                   | Requirement                                            |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Copyright spine over the 3D mosaic, from 64rem (it sits above everything, per Stéphane) | 1.00:1 over a dark render (5.70:1 on bare orange); dev world 5.26:1 at 1440. Below 64rem it is a footer on the bare ground | 4.5:1                                                  |
+| Inactive stack marks: icon at 50% opacity, 3D world                                     | ≈2.9:1 (label stays 5.67:1)                                                                                                | 3:1 for graphics, if the icon is held to carry meaning |
 
 ## Decided, not built
 
@@ -1216,10 +1226,10 @@ live tokens.
 
 **Language switch, after review (2026-11-15).** The switcher shows the flag of
 the language it leads to (UK on French pages, France on English ones; Stéphane),
-drawn as a black-and-white print (Stéphane's references): near-black for the
-colours, the light ink for the white (the dev ink on the dark ground, neutral
-300 on the orange, `--world-flag`), a mid grey for France's red, a hairline
-of the ink around it,
+drawn as a one-tone silhouette in the copyright's grey (`--world-flag` =
+`--world-spine`: muted on the dark ground, neutral 750 on the orange; Stéphane,
+2026-11-30, the three-tone print stood out next to « Contact »): the white cut
+out, the colours in the grey, France's red at 55% inside a hairline outline,
 named « English version » / « Version française »; 26–45px wide, 34–36px tall,
 no header overflow 320–1440. Switching no longer flashes white or replays the
 page: the world's ground is inlined in the document head, a typed

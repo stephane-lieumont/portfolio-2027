@@ -2,7 +2,7 @@
 // and the tool marks are shared with the 3D viewer (src/styles/_work-caption.scss).
 .band {
   margin-inline: calc(50% - 50vw);
-  padding-inline: calc(50vw - 50% + max(0px, 16px - (50vw - 50%)));
+  padding-inline: calc(50vw - 50% + max(0px, var(--page-gutter) - (50vw - 50%)));
   background: var(--world-band);
   border-top: 1px solid color-mix(in srgb, var(--world-ink) 12%, transparent);
 }

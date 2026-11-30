@@ -176,6 +176,9 @@
   --width-content: 72rem;
   --width-wide: 90rem;
   --page-inline: var(--space-4);
+  // The side margin of every page and of the header. From 64rem it clears the
+  // copyright's spine, fixed in the left gutter (Stéphane, 2026-11-30).
+  --page-gutter: 16px;
   // The sticky header at its tallest: 89px below 28rem (its role row scrolls
   // away, 55px stay pinned), one row of 75px above. Read by scroll-padding,
   // so it errs tall by a pixel.
@@ -185,6 +188,12 @@
 @media (min-width: 48rem) {
   :root {
     --page-inline: var(--space-5);
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 40px;
   }
 }
 

@@ -4,7 +4,7 @@
 // a quarter of itself — see mosaic-layout.ts and ADR-0015's amendment.
 .band {
   margin-inline: calc(50% - 50vw);
-  padding-inline: calc(50vw - 50% + max(0px, 16px - (50vw - 50%)));
+  padding-inline: calc(50vw - 50% + max(0px, var(--page-gutter) - (50vw - 50%)));
   background: var(--world-band);
   border-top: 1px solid color-mix(in srgb, var(--world-ink) 12%, transparent);
 }
@@ -93,7 +93,8 @@ app-art-viewer {
 }
 
 // Overlay text on the developer ink over #12100f at 66% or more: 5.3:1 over
-// a white highlight.
+// a white highlight. Inset by the page's gutter: on a left-hand tile the text
+// would otherwise run under the copyright's spine.
 .tile__cap {
   --world-ink: var(--world-dev-ink);
   --world-muted: var(--world-dev-ink);
@@ -103,7 +104,7 @@ app-art-viewer {
   grid-template-columns: 1fr auto;
   gap: 4px 12px;
   align-items: baseline;
-  padding: 32px 16px 14px;
+  padding: 32px var(--page-gutter) 14px;
   color: var(--world-ink);
   background: linear-gradient(rgb(18 16 15 / 0), rgb(18 16 15 / 0.66) 32px, rgb(18 16 15 / 0.78));
   opacity: 0;
