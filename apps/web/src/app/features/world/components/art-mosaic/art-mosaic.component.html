@@ -8,9 +8,10 @@
     </p>
   </div>
   <ul #wall class="mosaic" role="list" [style.--rows]="rows()">
-    @for (piece of pieces(); track piece.slug) {
+    @for (piece of pieces(); track piece.id) {
       <li
         class="tile plate enter-line"
+        [attr.data-work]="piece.id"
         [style.--plate-tone]="piece.tone"
         [class.tile--wide]="piece.wide"
         [style.--phone-ratio]="piece.phoneRatio"

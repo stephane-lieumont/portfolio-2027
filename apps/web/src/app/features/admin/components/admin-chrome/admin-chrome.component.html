@@ -1,0 +1,145 @@
+<!-- The pages expect their works: they render once the drafts are loaded. -->
+@if (store.loaded() && !store.failed()) {
+  <router-outlet />
+} @else if (!store.loaded()) {
+  <p class="adm-loading" role="status">Chargement du contenu…</p>
+}
+
+@if (store.loaded() && store.failed()) {
+  <p class="adm-alert" role="alert">
+    Le contenu du back office n’a pas pu être chargé. Vérifie que l’API tourne, puis recharge la
+    page.
+  </p>
+}
+
+<nav class="adm-bar" aria-label="Administration">
+  <div class="adm-bar__group">
+    <span class="adm-bar__brand">Édition</span>
+    <a
+      class="adm-bar__link"
+      [routerLink]="['/admin', paths.dev]"
+      [attr.aria-current]="world() === 'dev' ? 'page' : null"
+      >Dev</a
+    >
+    <a
+      class="adm-bar__link"
+      [routerLink]="['/admin', paths.cgi]"
+      [attr.aria-current]="world() === 'cgi' ? 'page' : null"
+      >3D</a
+    >
+  </div>
+  <div class="adm-bar__group">
+    <button type="button" class="adm-btn" (click)="add()">
+      {{ world() === 'dev' ? 'Ajouter un projet' : 'Ajouter une œuvre' }}
+    </button>
+    <div class="adm-switch" role="group" aria-label="Afficher">
+      <button
+        type="button"
+        class="adm-switch__option"
+        [attr.aria-pressed]="store.view() === 'draft'"
+        (click)="setView('draft')"
+      >
+        Brouillon
+      </button>
+      <button
+        type="button"
+        class="adm-switch__option"
+        [attr.aria-pressed]="store.view() === 'live'"
+        (click)="setView('live')"
+      >
+        En ligne
+      </button>
+    </div>
+  </div>
+  <div class="adm-bar__group">
+    <button type="button" class="adm-btn adm-btn--primary" (click)="openPublish()">
+      Publier le site
+      @if (store.pending().length > 0) {
+        <span class="adm-count">{{ store.pending().length }}</span>
+      }
+    </button>
+    <button type="button" class="adm-btn adm-btn--quiet" (click)="signOut()">Se déconnecter</button>
+  </div>
+</nav>
+
+@if (editedWork(); as work) {
+  @for (key of [work.id]; track key) {
+    <app-work-drawer
+      [work]="work"
+      [startTab]="editing()?.tab ?? 'essentiel'"
+      (closed)="editing.set(null)"
+    />
+  }
+}
+
+<dialog #publishDialog class="adm-dialog" aria-labelledby="publish-title">
+  <header class="adm-dialog__head">
+    <h2 class="adm-dialog__title" id="publish-title">Publier le site</h2>
+    <button type="button" class="adm-dialog__close" aria-label="Fermer" (click)="closePublish()">
+      ×
+    </button>
+  </header>
+
+  @if (result(); as result) {
+    <div role="status">
+      <p>
+        {{ publishedSentence(result) }}
+      </p>
+      <p class="adm-hint">
+        Elles sont enregistrées comme version en ligne. La reconstruction automatique du site public
+        arrive avec l’étape « publication sur le VPS » : en attendant, le site public ne change
+        qu’au prochain déploiement.
+      </p>
+    </div>
+  } @else if (confirmingDiscard()) {
+    <div role="alert">
+      <p>Abandonner toutes les modifications en attente ? Ces brouillons seront effacés :</p>
+      <ul class="adm-list">
+        @for (row of pendingRows(); track row.work.id) {
+          <li>{{ row.title }}</li>
+        }
+      </ul>
+      <p class="adm-hint">Le site en ligne et l’historique des versions ne changent pas.</p>
+      <div class="adm-dialog__actions">
+        <button type="button" class="adm-btn adm-btn--danger" (click)="discardAll()">
+          Tout abandonner
+        </button>
+        <button type="button" class="adm-btn" (click)="confirmingDiscard.set(false)">
+          Annuler
+        </button>
+      </div>
+    </div>
+  } @else if (pendingRows().length === 0) {
+    <p>Aucune modification en attente : le site est à jour.</p>
+  } @else {
+    <ul class="adm-list">
+      @for (row of pendingRows(); track row.work.id) {
+        <li class="adm-list__row">
+          <span>
+            <strong>{{ row.title }}</strong>
+            <span class="adm-hint"> · {{ row.work.kind === 'dev' ? 'projet' : 'œuvre' }}</span>
+          </span>
+          <span class="adm-list__state" [class.is-blocked]="!row.ready">{{ row.state }}</span>
+          @if (!row.ready) {
+            <button type="button" class="adm-btn adm-btn--quiet" (click)="complete(row.work)">
+              Compléter
+            </button>
+          }
+        </li>
+      }
+    </ul>
+    <div class="adm-dialog__actions">
+      <button
+        type="button"
+        class="adm-btn adm-btn--primary"
+        [disabled]="readyCount() === 0 || publishing()"
+        (click)="publish()"
+      >
+        {{ publishing() ? 'Publication…' : 'Publier ' + readyCount() + ' modification(s)' }}
+      </button>
+      <button type="button" class="adm-btn adm-btn--quiet" (click)="confirmingDiscard.set(true)">
+        Tout abandonner…
+      </button>
+    </div>
+  }
+</dialog>

@@ -1,11 +1,5 @@
 import type { MediaPurpose } from '@portfolio/shared-types/media';
-import type {
-  Artwork,
-  ClientLogo,
-  ContentImage,
-  Project,
-  WorkKind,
-} from '@portfolio/shared-types/project';
+import type { Artwork, ClientLogo, ContentImage, Project } from '@portfolio/shared-types/project';
 import type { LocalizedText } from '@portfolio/shared-types/localized';
 import type { Tool } from '@portfolio/shared-types/tool';
 
@@ -112,14 +106,4 @@ export function previewArtwork(references: References, document: unknown): Artwo
     featured: d['featured'] === true,
     focal: typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined,
   };
-}
-
-export function previewWork(
-  references: References,
-  kind: WorkKind,
-  document: unknown,
-): Project | Artwork {
-  return kind === 'dev'
-    ? previewProject(references, document)
-    : previewArtwork(references, document);
 }

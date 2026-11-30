@@ -25,7 +25,7 @@ import { z } from 'zod';
 
 import { loadReferences } from '../db/load-references.ts';
 import { workDrafts, workVersions, works } from '../db/schema.ts';
-import { previewWork } from '../lib/preview-work/preview-work.ts';
+import { previewArtwork, previewProject } from '../lib/preview-work/preview-work.ts';
 import {
   type References,
   resolveArtwork,
@@ -64,10 +64,8 @@ function adminWork(
   row: WorkRow | undefined,
   draft: DraftRow | undefined,
 ): AdminWork {
-  return {
-    kind,
+  const shared = {
     id,
-    published: row ? { visible: row.visible, record: parseRecord(kind, row.document) } : null,
     draft: draft
       ? {
           revision: draft.revision,
@@ -77,8 +75,34 @@ function adminWork(
           updatedAt: draft.updatedAt,
         }
       : null,
-    preview: previewWork(references, kind, draft?.document ?? row?.document),
     issues: draft && !draft.deleted ? issuesOf(references, kind, draft.document) : [],
+  };
+  const shown = draft?.document ?? row?.document;
+  if (kind === 'dev') {
+    return {
+      ...shared,
+      kind,
+      published: row
+        ? {
+            visible: row.visible,
+            record: projectRecordSchema.parse(row.document),
+            preview: previewProject(references, row.document),
+          }
+        : null,
+      preview: previewProject(references, shown),
+    };
+  }
+  return {
+    ...shared,
+    kind,
+    published: row
+      ? {
+          visible: row.visible,
+          record: artworkRecordSchema.parse(row.document),
+          preview: previewArtwork(references, row.document),
+        }
+      : null,
+    preview: previewArtwork(references, shown),
   };
 }
 

@@ -75,20 +75,25 @@ export interface WorkDraft {
   readonly updatedAt: number;
 }
 
-/** A work as the admin edits it: what is online, the draft over it, and how the page shows it. */
-export interface AdminWork {
-  readonly kind: WorkKind;
+interface AdminWorkOf<K extends WorkKind, Shown, Stored> {
+  readonly kind: K;
   readonly id: string;
   /** Null for a work never published. */
   readonly published: {
     readonly visible: boolean;
-    readonly record: ProjectRecord | ArtworkRecord;
+    readonly record: Stored;
+    /** As visitors see it. */
+    readonly preview: Shown;
   } | null;
   readonly draft: WorkDraft | null;
   /** The draft, else the published record, resolved as far as its references allow. */
-  readonly preview: Project | Artwork;
+  readonly preview: Shown;
   readonly issues: readonly WorkIssue[];
 }
+
+/** A work as the admin edits it: what is online, the draft over it, and how the page shows it. */
+export type AdminWork =
+  AdminWorkOf<'dev', Project, ProjectRecord> | AdminWorkOf<'cgi', Artwork, ArtworkRecord>;
 
 export interface AdminContent {
   readonly works: readonly AdminWork[];

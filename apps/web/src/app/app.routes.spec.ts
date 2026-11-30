@@ -27,11 +27,21 @@ describe('routes', () => {
   // expects. A renamed class typechecks here and fails at runtime, on the one
   // route nobody clicked before shipping.
   it('loads a real component for every route', async () => {
-    for (const route of routes.filter((r) => r.redirectTo === undefined)) {
+    for (const route of routes.filter((r) => r.redirectTo === undefined && !r.loadChildren)) {
       expect(route.loadComponent, `route "${route.path}" has no loader`).toBeDefined();
       const loaded = await route.loadComponent!();
       expect(loaded, `route "${route.path}" resolved nothing`).toBeTruthy();
     }
+  });
+
+  it('loads the back office as a separate chunk, whose pages are the world pages', async () => {
+    const admin = routes.find((route) => route.path === 'admin');
+    const children = await admin?.loadChildren?.();
+    expect(Array.isArray(children)).toBe(true);
+    const [shell] = Array.isArray(children) ? children : [];
+    const worlds = (shell?.children ?? []).filter((child) => child.loadComponent);
+    expect(worlds.map((child) => child.data?.['world'])).toEqual(['dev', 'cgi']);
+    for (const world of worlds) expect(await world.loadComponent!()).toBeTruthy();
   });
 
   it('reports dead links instead of hiding them', () => {

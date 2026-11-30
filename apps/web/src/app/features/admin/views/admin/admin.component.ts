@@ -7,6 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { AdminChromeComponent } from '@features/admin/components/admin-chrome/admin-chrome.component';
 import {
   AdminSessionService,
   type SignInFailure,
@@ -20,10 +21,13 @@ const MESSAGES: Readonly<Record<SignInFailure, string>> = {
 
 /**
  * The back office's entry (ADR-0019): sign in with the email, the password and
- * the authenticator's code. Its interface is French in both trees (ADR-0026).
+ * the authenticator's code, then edit mode. Its interface is French in both
+ * trees (ADR-0026).
  */
 @Component({
   selector: 'app-admin',
+  imports: [AdminChromeComponent],
+  host: { '[class.is-editing]': "session.state() === 'signed-in'" },
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,9 +65,5 @@ export class AdminComponent {
         code.focus();
       }
     }
-  }
-
-  protected signOut(): void {
-    void this.session.signOut();
   }
 }

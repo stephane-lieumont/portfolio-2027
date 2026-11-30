@@ -168,6 +168,7 @@ describe('a draft', () => {
     const work = response.json<AdminWork>();
     assert.equal(work.draft?.revision, 1);
     assert.equal(work.preview.title.fr, 'Ledger, brouillon');
+    assert.equal(work.published?.preview.title.fr, LEDGER.title.fr);
     assert.deepEqual(work.issues, []);
 
     assert.ok((await publicTitles()).includes(LEDGER.title.fr));

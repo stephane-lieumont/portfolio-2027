@@ -1,6 +1,10 @@
 // The sign-in page: the contact form's controls, on the page's own column.
 :host {
   display: block;
+}
+
+// Edit mode renders the world page edge to edge; only the sign-in has a column.
+:host(:not(.is-editing)) {
   padding-inline: calc(8px + max(var(--page-gutter), env(safe-area-inset-left, 0px)))
     calc(8px + max(var(--page-gutter), env(safe-area-inset-right, 0px)));
   color: var(--world-ink);

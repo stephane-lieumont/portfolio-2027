@@ -143,8 +143,7 @@ export const routes: Routes = [
     path: 'admin',
     title: 'Administration',
     data: { page: 'admin', noindex: true },
-    loadComponent: () =>
-      import('@features/admin/views/admin/admin.component').then((m) => m.AdminComponent),
+    loadChildren: () => import('./admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   // A real page rather than a redirect home. Redirecting hides dead links
   // instead of reporting them, and it is what the current site does — every

@@ -32,6 +32,35 @@ GitHub, then a tag. The page only signs in and out: editing is the next PR
 the CSP and kept in the site image (they were excluded while never served).
 `pnpm dev` now loads the root `.env` into the API (it ran on defaults).
 
+**Edit mode for the works (`feat/admin-drafts`, spec 04 §3b–§3c, 2026-11-30)**
+— signed in, `/admin` opens `/admin/developpeur` (and `/admin/graphisme-3d`,
+both trees): the world page itself, rendered from the drafts through
+`SITE_CONTENT` (lazy `admin.routes.ts`), a pencil on every project card and
+3D tile (`data-work`), a click on a work opening its drawer instead of its
+page, and an admin bar at the bottom (world, « Ajouter », Brouillon / En
+ligne, « Publier le site » with its count, log out). The drawer (native modal
+`<dialog>`) edits a project's titles, address, dates, series, links, texts,
+mission steps and tools (chips, drag or arrow keys), a piece's title,
+address, date, tools and double tile; FR and EN side by side, a missing
+language flagged at once; autosave 700 ms after typing with a revision (409 →
+« recharger » banner); « Vérifier » lists the issues with « Corriger »;
+visibility, deletion (confirmed in the drawer), « Revenir à la version
+publiée », history with « Restaurer ». « Publier le site » lists every
+pending change, publishes the complete ones in one transaction (a version
+each), says what is left, and offers « Tout abandonner » (confirmed, names
+every draft). API: `work_drafts`, `work_versions`, `works.visible`
+(migration 0006), `/api/admin/{content,works,drafts,publish}` behind
+`requireAdmin` + CSRF; drafts may be incomplete but not ill-typed, too long
+or carry unknown keys (`draftRefusals`, shared-types `admin.ts`); public
+routes serve published and visible works only. **The seed leaves the works
+alone once the back office has published one** (deploy.sh seeds on every
+deploy). **Not yet**: images and cropping (#55), creating a tool and its
+icon, the hero/intro/Stack/contact/legal/role line fields, the limits table
+(the schema maxima apply), stale-English tracking, the session-expiry replay,
+previewing a project page or an unpublished work's page, and the rebuild on
+publish (#56): until then a publication changes the database, and the
+public site only at the next deploy.
+
 **Content store (`refactor/content-store`, ADR-0026, 2026-11-30)** — the
 pages read projects, pieces, the Stack, the world pages, the contact page and
 the site settings through `ContentStore` (`core/stores/content/`), never from

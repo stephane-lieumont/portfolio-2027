@@ -14,6 +14,12 @@ describe('pathOf', () => {
 });
 
 describe('worldOfPath', () => {
+  it('gives edit mode the world of the page it edits', () => {
+    expect(worldOfPath('/admin/graphisme-3d', 'dev')).toBe('cgi');
+    expect(worldOfPath('/admin/developpeur', 'cgi')).toBe('dev');
+    expect(worldOfPath('/admin', 'cgi')).toBe('cgi');
+  });
+
   it('reads the world from the section', () => {
     expect(worldOfPath('/developpeur', 'cgi')).toBe('dev');
     expect(worldOfPath('/developpeur/linxea', 'cgi')).toBe('dev');
