@@ -129,6 +129,39 @@ export const workVersions = sqliteTable(
 );
 
 /**
+ * The single records beside the works (spec 04 §3b): each world's top
+ * content, the site settings, the contact page. `document` is validated by its
+ * key's schema from `@portfolio/shared-types/world`. The Stack sections are
+ * the `stack` table's.
+ */
+export const pages = sqliteTable('pages', {
+  key: text('key').primaryKey(),
+  document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** The admin's pending change to a page (a world's top, its Stack, the settings, contact). */
+export const pageDrafts = sqliteTable('page_drafts', {
+  key: text('key').primaryKey(),
+  revision: integer('revision').notNull(),
+  document: text('document', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** Every publication of a page: what « Restaurer » loads back. */
+export const pageVersions = sqliteTable(
+  'page_versions',
+  {
+    id: text('id').primaryKey(),
+    key: text('key').notNull(),
+    document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+    publishedAt: text('published_at').notNull(),
+  },
+  (table) => [index('page_versions_key_idx').on(table.key)],
+);
+
+/**
  * The admin's open sessions (ADR-0019). The cookie carries a random id; only
  * its SHA-256 is stored, so the table and its backups open nothing. The
  * fingerprint names the credentials a session was opened with: rotating a

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { type OpenDatabase, openDatabase } from '../open-database.ts';
+import { STORED_PAGES } from '../pages/pages.ts';
 import { mediaAssets, stack, tools, workVersions, works } from '../schema.ts';
 import { ARTWORKS, PROJECTS } from './content.ts';
 import { MEDIA } from './media.ts';
@@ -34,7 +35,13 @@ const content = {
   projects: PROJECTS,
   artworks: ARTWORKS,
 };
-const total = MEDIA.length + TOOLS.length + STACK.length + PROJECTS.length + ARTWORKS.length;
+const total =
+  MEDIA.length +
+  TOOLS.length +
+  STACK.length +
+  PROJECTS.length +
+  ARTWORKS.length +
+  Object.keys(STORED_PAGES).length;
 const rows = () => database.db.select().from(works).all();
 
 describe('seedContent', () => {

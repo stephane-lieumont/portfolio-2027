@@ -1,10 +1,13 @@
 import rateLimit from '@fastify/rate-limit';
 import type {
   AdminContent,
+  AdminPage,
   AdminWork,
+  PageVersion,
   PublishResult,
   WorkVersion,
 } from '@portfolio/shared-types/admin';
+import type { WorldPage } from '@portfolio/shared-types/world';
 import type { Project } from '@portfolio/shared-types/project';
 import argon2 from 'argon2';
 import Fastify, { type FastifyInstance, type InjectOptions } from 'fastify';
@@ -19,6 +22,7 @@ import { loadConfig } from '../config.ts';
 import { type OpenDatabase, openDatabase } from '../db/open-database.ts';
 import { ARTWORKS, PROJECTS } from '../db/seed/content.ts';
 import { MEDIA } from '../db/seed/media.ts';
+import { CONTACT_PAGE, SITE_SETTINGS, WORLD_PAGES } from '../db/seed/pages.ts';
 import { seedContent } from '../db/seed/seed.ts';
 import { STACK } from '../db/seed/stack.ts';
 import { TOOLS } from '../db/seed/tools.ts';
@@ -322,5 +326,91 @@ describe('« Tout abandonner »', () => {
     const all = await content();
     assert.equal(all.works.filter((work) => work.draft).length, 0);
     assert.equal(all.works.length, PROJECTS.length + ARTWORKS.length);
+  });
+});
+
+describe('the pages', () => {
+  const savePage = (key: string, document: object, revision = 0) =>
+    as({ method: 'PUT', url: `/api/admin/pages/${key}/draft`, payload: { revision, document } });
+  const publicPages = async () =>
+    (await app.inject({ method: 'GET', url: '/api/pages' })).json<{
+      worlds: { dev: WorldPage };
+      settings: { roleLine: { fr: string } };
+    }>();
+
+  it('serve each world’s top, the settings and contact to the build', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/pages' });
+    assert.equal(response.statusCode, 200);
+    assert.equal((await publicPages()).worlds.dev.roleWord.fr, WORLD_PAGES.dev.roleWord.fr);
+    assert.equal((await publicPages()).settings.roleLine.fr, SITE_SETTINGS.roleLine.fr);
+  });
+
+  it('save a draft shown in the preview, and online only once published, with a version', async () => {
+    const draft = { ...WORLD_PAGES.dev, roleWord: { fr: 'CTO', en: 'CTO' } };
+    const saved = await savePage('world-dev', draft);
+    assert.equal(saved.statusCode, 200);
+    assert.equal(
+      saved.json<{ preview: { worlds: { dev: WorldPage } } }>().preview.worlds.dev.roleWord.fr,
+      'CTO',
+    );
+    assert.equal((await publicPages()).worlds.dev.roleWord.fr, WORLD_PAGES.dev.roleWord.fr);
+    assert.equal((await savePage('world-dev', draft, 0)).statusCode, 409);
+
+    const result = await publish();
+    assert.deepEqual(result.publishedPages, ['world-dev']);
+    assert.equal((await publicPages()).worlds.dev.roleWord.fr, 'CTO');
+
+    const versions = await as({ method: 'GET', url: '/api/admin/pages/world-dev/versions' });
+    const [version] = versions.json<PageVersion[]>();
+    assert.ok(version);
+    const restored = await as({
+      method: 'POST',
+      url: `/api/admin/pages/world-dev/versions/${version.id}/restore`,
+    });
+    assert.equal(restored.json<AdminPage>().draft?.document['roleWord'] !== undefined, true);
+  });
+
+  it('keep the page whole in the preview while a draft field is incomplete', async () => {
+    await savePage('world-dev', { ...WORLD_PAGES.dev, scrub: { fr: '', en: '' } });
+    const all = await content();
+    assert.equal(all.preview.worlds.dev.scrub.fr, WORLD_PAGES.dev.scrub.fr);
+    const page = all.pages.find((candidate) => candidate.key === 'world-dev');
+    assert.ok(page?.issues.some((issue) => issue.path[0] === 'scrub'));
+    assert.equal((await publish()).blockedPages[0]?.key, 'world-dev');
+  });
+
+  it('refuse an eyebrow tool that does not exist', async () => {
+    await savePage('world-dev', { ...WORLD_PAGES.dev, eyebrowTools: ['cobol'] });
+    const result = await publish();
+    assert.equal(result.blockedPages[0]?.issues[0]?.code, 'reference');
+  });
+
+  it('rewrite a world’s Stack in the new order on publish', async () => {
+    const dev = STACK.filter((entry) => entry.domain === 'dev').sort(
+      (a, b) => a.position - b.position,
+    );
+    const reversed = [...dev].reverse().map(({ id, tool, points }) => ({ id, tool, points }));
+    await savePage('stack-dev', { entries: reversed });
+    await publish();
+    const served = (await app.inject({ method: 'GET', url: '/api/stack?domain=dev' })).json<
+      { id: string }[]
+    >();
+    assert.deepEqual(
+      served.map((entry) => entry.id),
+      reversed.map((entry) => entry.id),
+    );
+  });
+
+  it('refuse an unknown page and a draft with a key the page does not have', async () => {
+    assert.equal((await savePage('home', {})).statusCode, 404);
+    assert.equal((await savePage('contact', { ...CONTACT_PAGE, script: 'x' })).statusCode, 422);
+  });
+
+  it('go with « Tout abandonner »', async () => {
+    await savePage('settings', { ...SITE_SETTINGS, roleLine: { fr: 'Autre', en: 'Other' } });
+    await as({ method: 'DELETE', url: '/api/admin/drafts' });
+    assert.ok((await content()).pages.every((page) => page.draft === null));
+    const dropped = await as({ method: 'DELETE', url: '/api/admin/pages/settings/draft' });
+    assert.equal(dropped.statusCode, 204);
   });
 });

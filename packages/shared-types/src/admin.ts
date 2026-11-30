@@ -10,7 +10,17 @@ import {
   projectRecordSchema,
   workKindSchema,
 } from '@portfolio/shared-types/project';
+import { expertisePointSchema, type StackEntry } from '@portfolio/shared-types/stack';
 import type { Tool } from '@portfolio/shared-types/tool';
+import {
+  type ContactPage,
+  type SiteSettings,
+  type WorldKey,
+  type WorldPage,
+  contactPageSchema,
+  siteSettingsSchema,
+  worldPageSchema,
+} from '@portfolio/shared-types/world';
 
 /** A draft holds at most this much JSON: far above any real record. */
 export const DRAFT_MAX_BYTES = 64 * 1024;
@@ -95,8 +105,20 @@ interface AdminWorkOf<K extends WorkKind, Shown, Stored> {
 export type AdminWork =
   AdminWorkOf<'dev', Project, ProjectRecord> | AdminWorkOf<'cgi', Artwork, ArtworkRecord>;
 
+/** The pages' content as the site renders it, drafts over what is online. */
+export interface PagesPreview {
+  readonly worlds: Readonly<Record<WorldKey, WorldPage>>;
+  readonly stack: readonly StackEntry[];
+  readonly settings: SiteSettings;
+  readonly contact: ContactPage;
+}
+
 export interface AdminContent {
   readonly works: readonly AdminWork[];
+  readonly pages: readonly AdminPage[];
+  /** Drafts over what is online, and what is online alone. */
+  readonly preview: PagesPreview;
+  readonly live: PagesPreview;
   /** Every tool, for the pickers. */
   readonly tools: readonly Tool[];
 }
@@ -114,4 +136,94 @@ export interface PublishResult {
     readonly id: string;
     readonly issues: readonly WorkIssue[];
   }[];
+  readonly publishedPages: readonly PageKey[];
+  readonly blockedPages: readonly {
+    readonly key: PageKey;
+    readonly issues: readonly WorkIssue[];
+  }[];
+}
+
+/**
+ * The single records the back office edits beside the works: each world's
+ * top content and Stack, the site settings (the header's role line, the
+ * socials) and the contact page. Edited without `updatedAt`, which publishing
+ * stamps.
+ */
+export const pageKeySchema = z.enum([
+  'world-dev',
+  'world-cgi',
+  'stack-dev',
+  'stack-cgi',
+  'settings',
+  'contact',
+]);
+export type PageKey = z.infer<typeof pageKeySchema>;
+
+/** A world's Stack section as one document: its entries in order, each a tool by id. */
+export const stackSectionSchema = z.object({
+  entries: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        tool: z.uuid(),
+        points: z.array(expertisePointSchema).min(2).max(6),
+      }),
+    )
+    .min(1)
+    .max(12)
+    .refine(
+      (entries) => new Set(entries.map((entry) => entry.tool)).size === entries.length,
+      'each tool appears once',
+    ),
+});
+export type StackSection = z.infer<typeof stackSectionSchema>;
+
+const pageSchemas = {
+  'world-dev': worldPageSchema.omit({ updatedAt: true }).strict(),
+  'world-cgi': worldPageSchema.omit({ updatedAt: true }).strict(),
+  'stack-dev': stackSectionSchema.strict(),
+  'stack-cgi': stackSectionSchema.strict(),
+  settings: siteSettingsSchema.omit({ updatedAt: true }).strict(),
+  contact: contactPageSchema.omit({ updatedAt: true }).strict(),
+} as const;
+
+function issuesWith(schema: z.ZodType, document: unknown): WorkIssue[] {
+  const result = schema.safeParse(document);
+  return result.success
+    ? []
+    : result.error.issues.map(({ path, code, message }) => ({ path, code, message }));
+}
+
+/** Everything that keeps a page from being published. */
+export function pagePublishIssues(key: PageKey, document: unknown): WorkIssue[] {
+  return issuesWith(pageSchemas[key], document);
+}
+
+/** What a page draft may not hold even while it is written: as for a work. */
+export function pageDraftRefusals(key: PageKey, document: unknown): WorkIssue[] {
+  return pagePublishIssues(key, document).filter(
+    (issue) =>
+      issue.code === 'too_big' ||
+      issue.code === 'unrecognized_keys' ||
+      (issue.code === 'invalid_type' && valueAt(document, issue.path) !== undefined),
+  );
+}
+
+export const pageDraftInputSchema = z.object({
+  revision: z.int().min(0),
+  document: z.record(z.string(), z.unknown()),
+});
+
+/** A page as the admin edits it: what is online, the draft over it. */
+export interface AdminPage {
+  readonly key: PageKey;
+  readonly published: Record<string, unknown>;
+  readonly draft: { readonly revision: number; readonly document: Record<string, unknown> } | null;
+  readonly issues: readonly WorkIssue[];
+}
+
+export interface PageVersion {
+  readonly id: string;
+  readonly publishedAt: string;
+  readonly document: Record<string, unknown>;
 }

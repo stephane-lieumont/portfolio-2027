@@ -5,13 +5,18 @@ import {
   projectRecordSchema,
 } from '@portfolio/shared-types/project';
 import { stackEntryRecordSchema } from '@portfolio/shared-types/stack';
-import { worldKeySchema } from '@portfolio/shared-types/world';
+import {
+  contactPageSchema,
+  siteSettingsSchema,
+  worldKeySchema,
+  worldPageSchema,
+} from '@portfolio/shared-types/world';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { loadReferences } from '../db/load-references.ts';
-import { stack, works } from '../db/schema.ts';
+import { pages, stack, works } from '../db/schema.ts';
 import {
   type References,
   resolveArtwork,
@@ -77,6 +82,21 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
   serveWorks('/api/artworks', 'cgi', (references, document) =>
     resolveArtwork(references, artworkRecordSchema.parse(document)),
   );
+
+  // The pages' content: each world's top, the site settings, the contact page.
+  app.get('/api/pages', async () => {
+    const document = (key: string) =>
+      app.db.select({ document: pages.document }).from(pages).where(eq(pages.key, key)).get()
+        ?.document;
+    return {
+      worlds: {
+        dev: worldPageSchema.parse(document('world-dev')),
+        cgi: worldPageSchema.parse(document('world-cgi')),
+      },
+      settings: siteSettingsSchema.parse(document('settings')),
+      contact: contactPageSchema.parse(document('contact')),
+    };
+  });
 
   app.get('/api/tools', async () => {
     const references = loadReferences(app.db);

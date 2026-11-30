@@ -60,6 +60,14 @@ const worldPageFields = {
         'expected capitals or digits, single spaces between words',
       ),
   ),
+  /**
+   * The letters of the role word set in the italic accent, by position, in
+   * each language: the A of LEAD (spec 04 §3b).
+   */
+  roleAccents: z.object({
+    fr: z.array(z.int().min(0).max(15)).max(4),
+    en: z.array(z.int().min(0).max(15)).max(4),
+  }),
   lede: ledeSchema,
   /** The large sentence coloured word by word on scroll. */
   scrub: localized(text(20, 220).refine((s) => s.split(/\s+/).length <= 35, 'at most 35 words')),
@@ -128,6 +136,8 @@ export const socialLinkSchema = z
 export type SocialLink = z.infer<typeof socialLinkSchema>;
 
 export const siteSettingsSchema = z.object({
+  /** The header's line on every page, « Lead Tech & graphiste 3D »; also in every title (spec 04 §3b). */
+  roleLine: localized(text(3, 32)),
   socials: z
     .array(socialLinkSchema)
     .max(socialKindSchema.options.length)

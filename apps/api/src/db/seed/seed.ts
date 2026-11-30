@@ -1,8 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { like, sql } from 'drizzle-orm';
 
 import { type ContentRecords, resolveContent } from '../../lib/resolve-content/resolve-content.ts';
 import type { Db } from '../open-database.ts';
-import { mediaAssets, stack, tools, workVersions, works } from '../schema.ts';
+import { STORED_PAGES, seedPages } from '../pages/pages.ts';
+import { mediaAssets, pageVersions, stack, tools, workVersions, works } from '../schema.ts';
 
 export interface SeedReport {
   readonly written: number;
@@ -71,7 +72,11 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .run().changes;
     }
 
-    for (const { id, ...fields } of content.stack) {
+    // A Stack published from the back office is its own: the seed leaves it.
+    const stackOwned =
+      tx.select().from(pageVersions).where(like(pageVersions.key, 'stack-%')).limit(1).get() !==
+      undefined;
+    for (const { id, ...fields } of stackOwned ? [] : content.stack) {
       total += 1;
       written += tx
         .insert(stack)
@@ -123,6 +128,9 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         })
         .run().changes;
     }
+
+    written += seedPages(tx, stamp);
+    total += Object.keys(STORED_PAGES).length;
   });
 
   return { written, unchanged: total - written };

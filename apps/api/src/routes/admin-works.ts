@@ -1,7 +1,13 @@
 import {
   type AdminContent,
+  type AdminPage,
   type AdminWork,
   DRAFT_MAX_BYTES,
+  type PageKey,
+  type PageVersion,
+  pageDraftInputSchema,
+  pageDraftRefusals,
+  pageKeySchema,
   type PublishResult,
   type WorkIssue,
   type WorkVersion,
@@ -24,7 +30,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { loadReferences } from '../db/load-references.ts';
-import { workDrafts, workVersions, works } from '../db/schema.ts';
+import { pageIssues, pagesPreview, publishPage, publishedPage } from '../db/pages/pages.ts';
+import { pageDrafts, pageVersions, workDrafts, workVersions, works } from '../db/schema.ts';
 import { previewArtwork, previewProject } from '../lib/preview-work/preview-work.ts';
 import {
   type References,
@@ -37,6 +44,7 @@ type WorkRow = typeof works.$inferSelect;
 type DraftRow = typeof workDrafts.$inferSelect;
 
 const kindParamsSchema = z.object({ kind: workKindSchema });
+const pageParamsSchema = z.object({ key: pageKeySchema });
 const versionParamsSchema = workParamsSchema.extend({ versionId: z.uuid() });
 
 function parseRecord(kind: WorkKind, document: unknown): ProjectRecord | ArtworkRecord {
@@ -154,7 +162,114 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         ),
       ],
       tools: [...references.tools.values()].map((tool) => resolveTool(references, tool)),
+      pages: pageKeySchema.options.map((key) => adminPage(references, key)),
+      preview: pagesPreview(app.db, references, pageDraftMap()),
+      live: pagesPreview(app.db, references, new Map()),
     };
+  });
+
+  const pageDraftOf = (key: PageKey) =>
+    app.db.select().from(pageDrafts).where(eq(pageDrafts.key, key)).get();
+  const pageDraftMap = () =>
+    new Map(
+      app.db
+        .select()
+        .from(pageDrafts)
+        .all()
+        .map((draft) => [draft.key, draft.document]),
+    );
+  function adminPage(references: References, key: PageKey): AdminPage {
+    const draft = pageDraftOf(key);
+    return {
+      key,
+      published: publishedPage(app.db, key),
+      draft: draft ? { revision: draft.revision, document: draft.document } : null,
+      issues: draft ? pageIssues(references, key, draft.document) : [],
+    };
+  }
+
+  app.put(
+    '/api/admin/pages/:key/draft',
+    { bodyLimit: DRAFT_MAX_BYTES + 1024 },
+    async (request, reply) => {
+      const key = pageParamsSchema.safeParse(request.params);
+      if (!key.success) return reply.code(404).send({ error: 'not-found' });
+      const pageKey = key.data.key;
+      const input = pageDraftInputSchema.safeParse(request.body);
+      if (!input.success) return reply.code(400).send({ error: 'invalid-draft' });
+      const { revision, document } = input.data;
+      const draft = pageDraftOf(pageKey);
+      if ((draft?.revision ?? 0) !== revision) {
+        return reply
+          .code(409)
+          .send({ error: 'conflict', page: adminPage(loadReferences(app.db), pageKey) });
+      }
+      const refusals = pageDraftRefusals(pageKey, document);
+      if (refusals.length > 0) return reply.code(422).send({ error: 'invalid-draft', refusals });
+      const now = Date.now();
+      app.db
+        .insert(pageDrafts)
+        .values({ key: pageKey, revision: revision + 1, document, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({
+          target: pageDrafts.key,
+          set: { revision: revision + 1, document, updatedAt: now },
+        })
+        .run();
+      const references = loadReferences(app.db);
+      return {
+        page: adminPage(references, pageKey),
+        preview: pagesPreview(app.db, references, pageDraftMap()),
+      };
+    },
+  );
+
+  app.delete('/api/admin/pages/:key/draft', async (request, reply) => {
+    const key = pageParamsSchema.safeParse(request.params);
+    if (!key.success) return reply.code(404).send({ error: 'not-found' });
+    const pageKey = key.data.key;
+    app.db.delete(pageDrafts).where(eq(pageDrafts.key, pageKey)).run();
+    return reply.code(204).send();
+  });
+
+  app.get('/api/admin/pages/:key/versions', async (request, reply) => {
+    const key = pageParamsSchema.safeParse(request.params);
+    if (!key.success) return reply.code(404).send({ error: 'not-found' });
+    const pageKey = key.data.key;
+    return app.db
+      .select()
+      .from(pageVersions)
+      .where(eq(pageVersions.key, pageKey))
+      .orderBy(desc(pageVersions.publishedAt), desc(sql`rowid`))
+      .all()
+      .map((version): PageVersion => ({
+        id: version.id,
+        publishedAt: version.publishedAt,
+        document: Object.fromEntries(Object.entries(version.document ?? {})),
+      }));
+  });
+
+  app.post('/api/admin/pages/:key/versions/:versionId/restore', async (request, reply) => {
+    const params = z.object({ key: pageKeySchema, versionId: z.uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(404).send({ error: 'not-found' });
+    const { key, versionId } = params.data;
+    const version = app.db
+      .select()
+      .from(pageVersions)
+      .where(and(eq(pageVersions.id, versionId), eq(pageVersions.key, key)))
+      .get();
+    if (!version) return reply.code(404).send({ error: 'not-found' });
+    const document = Object.fromEntries(Object.entries(version.document ?? {}));
+    const draft = pageDraftOf(key);
+    const now = Date.now();
+    app.db
+      .insert(pageDrafts)
+      .values({ key, revision: 1, document, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({
+        target: pageDrafts.key,
+        set: { revision: (draft?.revision ?? 0) + 1, document, updatedAt: now },
+      })
+      .run();
+    return adminPage(loadReferences(app.db), key);
   });
 
   app.post('/api/admin/works/:kind', async (request, reply) => {
@@ -302,6 +417,7 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
   // « Tout abandonner »: every pending change goes; what is online and its history stay.
   app.delete('/api/admin/drafts', async (_request, reply) => {
     app.db.delete(workDrafts).run();
+    app.db.delete(pageDrafts).run();
     return reply.code(204).send();
   });
 
@@ -314,6 +430,8 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
     const references = loadReferences(app.db);
     const published: { kind: WorkKind; id: string }[] = [];
     const blocked: PublishResult['blocked'][number][] = [];
+    const publishedPages: PageKey[] = [];
+    const blockedPages: PublishResult['blockedPages'][number][] = [];
     app.db.transaction((tx) => {
       const now = new Date().toISOString();
       for (const draft of tx.select().from(workDrafts).all()) {
@@ -369,7 +487,18 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         tx.delete(workDrafts).where(forDraft).run();
         published.push({ kind, id });
       }
+      for (const draft of tx.select().from(pageDrafts).all()) {
+        const key = pageKeySchema.parse(draft.key);
+        const issues = pageIssues(references, key, draft.document);
+        if (issues.length > 0) {
+          blockedPages.push({ key, issues });
+          continue;
+        }
+        publishPage(tx, key, draft.document, now);
+        tx.delete(pageDrafts).where(eq(pageDrafts.key, key)).run();
+        publishedPages.push(key);
+      }
     });
-    return { published, blocked };
+    return { published, blocked, publishedPages, blockedPages };
   });
 }
