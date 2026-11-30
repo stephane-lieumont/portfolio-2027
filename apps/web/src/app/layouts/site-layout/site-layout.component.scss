@@ -238,44 +238,65 @@
   }
 }
 
-// The copyright as a spine up the left gutter, read bottom to top like a French
-// book spine, its foot level with the dock. Quiet on purpose (Stéphane): no
-// ground of its own, sentence case, the world's spine tone (muted in the dev
-// world, 5.8:1 on the bare ground; a dark neutral on the orange, 5.7:1;
-// text-secondary elsewhere). Above everything (Stéphane: « la mention légale
-// doit être au z-index le plus haut »): over the header, the dock, the bands
-// and the mosaic, and its own view-transition group so the sweep's snapshots
-// do not cover it. Only the viewer's modal dialog sits higher: the top layer
-// wins by spec. Over a render it can fall below AA (STATUS, known debt).
-// Only its link takes a click: the rest never takes one from what is under it.
-// Physical properties: in vertical-rl the element's own inline axis is vertical.
+// Below 64rem the copyright closes the page as a plain footer: the gutter is
+// 16px at every width, and the spine sat 3px from the cards, reading as laid
+// over them (Stéphane, 2026-11-30). Quiet on purpose (Stéphane): no ground of
+// its own, sentence case, the world's spine tone (muted in the dev world,
+// 5.8:1 on the bare ground; a dark neutral on the orange, 5.7:1;
+// text-secondary elsewhere). It pads by what the fixed dock covers, so the
+// dock never sits on it.
 .copyright {
-  position: fixed;
-  left: max(var(--space-1), env(safe-area-inset-left, 0px));
-  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-  z-index: 100;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   margin: 0;
-  padding-inline: var(--space-1);
-  pointer-events: none;
-  view-transition-name: copyright;
+  padding-block: var(--space-3) var(--dock-clearance);
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+  border-block-start: 1px solid color-mix(in srgb, var(--world-ink) 9%, transparent);
   color: var(--world-spine);
   font: 400 12px/1 var(--font-mono);
   letter-spacing: 0.02em;
   white-space: nowrap;
-  writing-mode: vertical-rl;
-  rotate: 180deg;
-  text-box: trim-both cap alphabetic;
 }
 
-// As quiet as the copyright it follows, up the same spine; the underline
-// tells it from the notice without colour. Its box is 24px across and as tall
-// as its words (WCAG 2.5.8), widened on the page's side only: the spine sits
-// against the screen's edge, where a centred box and its focus ring would be
-// cut off. Rotated, the block's end is that inner side.
+// From 64rem, the mockup's spine up the left gutter, read bottom to top like a
+// French book spine, its foot level with the dock. Above everything
+// (Stéphane: « la mention légale doit être au z-index le plus haut »): over
+// the header, the dock, the bands and the mosaic, and its own view-transition
+// group so the sweep's snapshots do not cover it. Only the viewer's modal
+// dialog sits higher: the top layer wins by spec. Over a render it can fall
+// below AA (STATUS, known debt). Only its link takes a click: the rest never
+// takes one from what is under it. Physical properties: in vertical-rl the
+// element's own inline axis is vertical.
+@media (min-width: 64rem) {
+  .copyright {
+    position: fixed;
+    left: max(var(--space-1), env(safe-area-inset-left, 0px));
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    z-index: 100;
+    display: block;
+    padding-block: 0;
+    padding-inline: var(--space-1);
+    border: 0;
+    pointer-events: none;
+    view-transition-name: copyright;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+// As quiet as the copyright it follows; the underline tells it from the
+// notice without colour. Its box is 24px across the line (WCAG 2.5.8). On the
+// spine it widens on the page's side only: the spine sits against the
+// screen's edge, where a centred box and its focus ring would be cut off.
+// Rotated, the block's end is that inner side.
 .copyright__link {
   display: inline-block;
   margin-inline-start: var(--space-2);
-  padding-block: 0 8px;
+  padding-block: 6px;
   min-width: 24px;
   border-radius: 2px;
   pointer-events: auto;
@@ -284,6 +305,12 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: opacity var(--duration-180) var(--ease-state);
+}
+
+@media (min-width: 64rem) {
+  .copyright__link {
+    padding-block: 0 8px;
+  }
 }
 
 .copyright__link:focus-visible {
