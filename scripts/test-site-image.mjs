@@ -169,6 +169,42 @@ describe('an unknown address', () => {
   });
 });
 
+describe('the back office', () => {
+  it('answers every address under /admin with its tree’s client shell', async () => {
+    const cases = [
+      ['/admin', 'fr'],
+      ['/admin/', 'fr'],
+      ['/admin/developpeur', 'fr'],
+      ['/en/admin', 'en'],
+      ['/en/admin/developer', 'en'],
+    ];
+    for (const [path, lang] of cases) {
+      const { status, body, headers } = await get(path);
+      assert.equal(status, 200, path);
+      assert.match(body, new RegExp(`<html lang="${lang}"`), path);
+      assert.match(body, /<app-root/, path);
+      assert.equal(headers['cache-control'], 'no-cache', path);
+    }
+  });
+
+  it('is never indexed, and carries the security policy', async () => {
+    for (const path of ['/admin', '/admin/developpeur?x=1', '/en/admin']) {
+      const { headers } = await get(path);
+      assert.equal(headers['x-robots-tag'], 'noindex, nofollow', path);
+      assert.ok(
+        (headers['content-security-policy'] ?? '').includes(`script-src 'self' ${inlineScripts} `),
+        path,
+      );
+    }
+  });
+
+  it('leaves the public pages indexable, and a look-alike address a 404', async () => {
+    assert.equal((await get('/developpeur')).headers['x-robots-tag'], undefined);
+    assert.equal((await get('/administration')).status, 404);
+    assert.equal((await get('/administration')).headers['x-robots-tag'], undefined);
+  });
+});
+
 describe('the headers', () => {
   it('keep a hashed asset for a year, compressed', async () => {
     const script = /src="(main-[A-Za-z0-9_-]{8}\.js)"/.exec((await get('/contact')).body)[1];
@@ -332,6 +368,17 @@ describe('in a browser', { skip: CHROME ? false : 'no Chrome found (set CHROME_P
       const seen = await visit(path, `!!window.turnstile && ${turnstileFrame}`);
       assert.deepEqual(seen.violations, []);
       assert.ok(seen.ready, 'Turnstile’s script and challenge frame loaded');
+      assert.ok(seen.headScriptRan, 'the inline head script ran');
+      assert.ok(seen.stylesheetApplied, 'the stylesheet’s onload handler ran');
+    });
+  }
+
+  // The client shell runs the same inline scripts as the prerendered pages: their hashes must be in the policy.
+  for (const path of ['/admin', '/en/admin']) {
+    it(`${path} renders the sign-in with no policy violation`, async () => {
+      const seen = await visit(path, `!!document.querySelector('app-admin form')`);
+      assert.deepEqual(seen.violations, []);
+      assert.ok(seen.ready, 'the sign-in form rendered');
       assert.ok(seen.headScriptRan, 'the inline head script ran');
       assert.ok(seen.stylesheetApplied, 'the stylesheet’s onload handler ran');
     });

@@ -14,7 +14,8 @@
     "./stack": "./src/stack.ts",
     "./media": "./src/media.ts",
     "./world": "./src/world.ts",
-    "./contact": "./src/contact.ts"
+    "./contact": "./src/contact.ts",
+    "./auth": "./src/auth.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -7,7 +7,7 @@ const productionEnv = {
   NODE_ENV: 'production',
   ADMIN_EMAIL: 'admin@example.com',
   ADMIN_PASSWORD_HASH: '$argon2id$v=19$m=65536,t=3,p=4$abc$def',
-  SESSION_SECRET: 'a'.repeat(48),
+  ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
   SMTP_PASSWORD: 'app-password',
   CONTACT_TO: 'owner@example.com',
   TURNSTILE_SECRET: '0x4AAAAAAA-real-secret',
@@ -33,10 +33,6 @@ describe('loadConfig', () => {
     assert.throws(() => loadConfig({ PORT: 'not-a-port' }), /Invalid configuration/);
   });
 
-  it('rejects a session secret that is too short', () => {
-    assert.throws(() => loadConfig({ SESSION_SECRET: 'too-short' }), /Invalid configuration/);
-  });
-
   it('accepts a complete production configuration', () => {
     const config = loadConfig(productionEnv);
 
@@ -51,12 +47,15 @@ describe('loadConfig', () => {
     );
   });
 
-  it('refuses to boot in production with the development secret', () => {
+  it('refuses to boot in production without the second factor', () => {
     assert.throws(
-      () =>
-        loadConfig({ ...productionEnv, SESSION_SECRET: 'dev-only-secret-change-me-32-chars-min' }),
-      /SESSION_SECRET/,
+      () => loadConfig({ ...productionEnv, ADMIN_TOTP_SECRET: '' }),
+      /ADMIN_TOTP_SECRET/,
     );
+  });
+
+  it('rejects a TOTP secret that is not base32', () => {
+    assert.throws(() => loadConfig({ ADMIN_TOTP_SECRET: 'not-base32' }), /Invalid configuration/);
   });
 
   it('points the mailer at Mailpit and the captcha at the test secret in development', () => {

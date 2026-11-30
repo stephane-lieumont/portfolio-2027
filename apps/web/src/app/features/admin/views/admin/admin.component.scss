@@ -1,0 +1,120 @@
+// The sign-in page: the contact form's controls, on the page's own column.
+:host {
+  display: block;
+  padding-inline: calc(8px + max(var(--page-gutter), env(safe-area-inset-left, 0px)))
+    calc(8px + max(var(--page-gutter), env(safe-area-inset-right, 0px)));
+  color: var(--world-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.admin {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 440px;
+  margin-inline: auto;
+  padding-block: clamp(48px, 10vw, 120px) max(clamp(48px, 8vw, 120px), var(--dock-clearance));
+}
+
+.mono {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--world-muted);
+}
+
+.admin__title {
+  margin: 0;
+  font: 500 clamp(32px, 5vw, 48px) / 1.05 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.admin__lede {
+  margin: 0 0 16px;
+  color: var(--world-muted);
+}
+
+.admin__lede strong {
+  color: var(--world-ink);
+  font-weight: 500;
+}
+
+.form {
+  display: grid;
+  gap: 24px;
+}
+
+.form__field {
+  display: grid;
+  gap: 8px;
+}
+
+.form__control {
+  inline-size: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-block-end: 1px solid var(--world-muted);
+  border-radius: 0;
+  background: none;
+  color: var(--world-ink);
+  font: 400 18px/1.4 var(--font-sans);
+}
+
+// The browser's autofill paints its own light ground: back to the page's.
+.form__control:autofill,
+.form__control:-webkit-autofill {
+  -webkit-text-fill-color: var(--world-ink);
+  box-shadow: inset 0 0 0 100px var(--world-ground);
+  caret-color: var(--world-ink);
+}
+
+.form__control--code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.3em;
+}
+
+// The rule thickens and turns ink on focus: an indicator that is not colour alone.
+.form__control:focus {
+  outline: none;
+  border-block-end: 2px solid var(--world-ink);
+  padding-block-end: 9px;
+}
+
+.form__error {
+  margin: 0;
+  min-block-size: 1.5em;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--form-danger);
+}
+
+.form__error:empty {
+  min-block-size: 0;
+  margin-block-start: -24px;
+}
+
+.admin__submit {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-target);
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--world-ink);
+  color: var(--world-ground);
+  font: 500 14px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.admin__submit:focus-visible {
+  outline: 2px solid var(--world-ink);
+  outline-offset: 3px;
+}
+
+.admin__submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

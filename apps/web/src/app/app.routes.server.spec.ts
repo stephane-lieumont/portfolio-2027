@@ -12,11 +12,20 @@ function prerenderedWithParams(path: string) {
 }
 
 describe('server routes', () => {
-  // Anything other than Prerender needs a Node process in production, which
-  // ADR-0008 rules out: nginx serves files and nothing else.
-  it('prerenders everything and renders nothing on demand', () => {
+  // Rendering on demand needs a Node process in production, which ADR-0008
+  // rules out: nginx serves files and nothing else.
+  it('renders nothing on demand', () => {
     for (const route of serverRoutes) {
-      expect(route.renderMode, route.path).toBe(RenderMode.Prerender);
+      expect(route.renderMode, route.path).not.toBe(RenderMode.Server);
+    }
+  });
+
+  // Only the back office is left to the browser (ADR-0026): a public page
+  // rendered client-side would reach crawlers and link previews empty.
+  it('prerenders every public page and leaves only the back office to the browser', () => {
+    for (const route of serverRoutes) {
+      const admin = route.path === 'admin' || route.path.startsWith('admin/');
+      expect(route.renderMode, route.path).toBe(admin ? RenderMode.Client : RenderMode.Prerender);
     }
   });
 

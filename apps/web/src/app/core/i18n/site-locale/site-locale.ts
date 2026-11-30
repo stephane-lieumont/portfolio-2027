@@ -18,7 +18,8 @@ export const SITE_LOCALE: SiteLocale = $localize.locale === 'en' ? 'en' : 'fr';
  * A page as the same thing in both trees: the switcher and the `hreflang`
  * links go from one to the other through it.
  */
-export type PageKey = 'dev' | 'cgi' | 'contact' | 'legal' | 'project' | 'piece' | 'not-found';
+export type PageKey =
+  'dev' | 'cgi' | 'contact' | 'legal' | 'project' | 'piece' | 'admin' | 'not-found';
 
 /**
  * A project or a piece is named by its record's id, not by a slug: each tree
@@ -58,6 +59,9 @@ export function pagePath({ page, id }: PageRef, locale: SiteLocale): string {
       return `/${SECTIONS.contact[locale]}`;
     case 'legal':
       return `/${SECTIONS.legal[locale]}`;
+    // The back office has the same address in both trees (ADR-0026).
+    case 'admin':
+      return '/admin';
     default:
       return `/${SECTIONS.dev[locale]}`;
   }
@@ -81,6 +85,7 @@ export function pageAt(path: string, locale: SiteLocale): PageRef {
     return slug ? pageRef('piece', slug, locale) : { page: 'cgi' };
   if (first === SECTIONS.contact[locale] && !slug) return { page: 'contact' };
   if (first === SECTIONS.legal[locale] && !slug) return { page: 'legal' };
+  if (first === 'admin') return { page: 'admin' };
   return { page: 'not-found' };
 }
 

@@ -84,3 +84,18 @@ export const works = sqliteTable(
     index('works_kind_status_released_idx').on(table.kind, table.status, table.releasedAt),
   ],
 );
+
+/**
+ * The admin's open sessions (ADR-0019). The cookie carries a random id; only
+ * its SHA-256 is stored, so the table and its backups open nothing. The
+ * fingerprint names the credentials a session was opened with: rotating a
+ * secret makes every older session stale.
+ */
+export const adminSessions = sqliteTable('admin_sessions', {
+  idHash: text('id_hash').primaryKey(),
+  csrfToken: text('csrf_token').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  createdAt: integer('created_at').notNull(),
+  lastSeenAt: integer('last_seen_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+});

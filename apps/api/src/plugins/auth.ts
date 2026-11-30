@@ -1,15 +1,25 @@
 import cookie from '@fastify/cookie';
 import argon2 from 'argon2';
+import { eq, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-const SESSION_COOKIE = 'portfolio_session';
+import { adminSessions } from '../db/schema.ts';
+import { base32Decode, matchTotp } from '../lib/totp/totp.ts';
+
+const IDLE_MS = 2 * 60 * 60 * 1000;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export interface AdminSession {
+  csrfToken: string;
+}
 
 export interface AuthApi {
-  verifyPassword(password: string): Promise<boolean>;
-  issueSession(reply: FastifyReply, email: string): void;
-  clearSession(reply: FastifyReply): void;
-  currentEmail(request: FastifyRequest): string | null;
+  verifyCredentials(email: string, password: string, code: string): Promise<boolean>;
+  openSession(reply: FastifyReply): AdminSession;
+  findSession(request: FastifyRequest): AdminSession | null;
+  closeSession(request: FastifyRequest, reply: FastifyReply): void;
 }
 
 declare module 'fastify' {
@@ -19,49 +29,115 @@ declare module 'fastify' {
   }
 }
 
-async function authPlugin(app: FastifyInstance): Promise<void> {
-  const { config } = app;
-  await app.register(cookie, { secret: config.SESSION_SECRET });
+function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
 
-  const ttlMs = config.SESSION_TTL_HOURS * 60 * 60 * 1000;
+function sameText(a: string, b: string): boolean {
+  return timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));
+}
+
+async function authPlugin(app: FastifyInstance): Promise<void> {
+  const { config, db } = app;
+  await app.register(cookie);
+
+  const production = config.NODE_ENV === 'production';
+  // `__Host-` needs `Secure`, which a plain-HTTP localhost cannot honour.
+  const cookieName = production ? '__Host-admin' : 'admin_session';
+  const lifetimeMs = config.SESSION_TTL_HOURS * 60 * 60 * 1000;
+  const configured = config.ADMIN_PASSWORD_HASH !== '' && config.ADMIN_TOTP_SECRET !== '';
+  const totpSecret = base32Decode(config.ADMIN_TOTP_SECRET);
+  const fingerprint = sha256(
+    [config.ADMIN_EMAIL, config.ADMIN_PASSWORD_HASH, config.ADMIN_TOTP_SECRET].join('\n'),
+  );
+  // One process, one admin: a code is spent once it opens a session.
+  let lastAcceptedStep = -1;
 
   const auth: AuthApi = {
-    async verifyPassword(password) {
-      if (!config.ADMIN_PASSWORD_HASH) return false;
-      try {
-        return await argon2.verify(config.ADMIN_PASSWORD_HASH, password);
-      } catch {
+    async verifyCredentials(email, password, code) {
+      if (!configured) return false;
+      const emailMatches = sameText(email.trim().toLowerCase(), config.ADMIN_EMAIL.toLowerCase());
+      const passwordMatches = await argon2
+        .verify(config.ADMIN_PASSWORD_HASH, password)
+        .catch(() => false);
+      const step = matchTotp(totpSecret, code, Date.now());
+      if (!emailMatches || !passwordMatches || step === null || step <= lastAcceptedStep) {
         return false;
       }
+      lastAcceptedStep = step;
+      return true;
     },
-    issueSession(reply, email) {
-      reply.setCookie(SESSION_COOKIE, email, {
-        signed: true,
+
+    openSession(reply) {
+      const now = Date.now();
+      const id = randomBytes(32).toString('base64url');
+      const session = { csrfToken: randomBytes(32).toString('base64url') };
+      db.delete(adminSessions).where(lt(adminSessions.expiresAt, now)).run();
+      db.insert(adminSessions)
+        .values({
+          idHash: sha256(id),
+          csrfToken: session.csrfToken,
+          fingerprint,
+          createdAt: now,
+          lastSeenAt: now,
+          expiresAt: now + lifetimeMs,
+        })
+        .run();
+      reply.setCookie(cookieName, id, {
         httpOnly: true,
-        sameSite: 'lax',
-        secure: config.NODE_ENV === 'production',
+        secure: production,
+        sameSite: 'strict',
         path: '/',
-        maxAge: ttlMs / 1000,
+        maxAge: lifetimeMs / 1000,
       });
+      return session;
     },
-    clearSession(reply) {
-      reply.clearCookie(SESSION_COOKIE, { path: '/' });
+
+    findSession(request) {
+      const id = request.cookies[cookieName];
+      if (!id) return null;
+      const idHash = sha256(id);
+      const row = db.select().from(adminSessions).where(eq(adminSessions.idHash, idHash)).get();
+      if (!row) return null;
+      const now = Date.now();
+      const stale =
+        row.expiresAt <= now || now - row.lastSeenAt > IDLE_MS || row.fingerprint !== fingerprint;
+      if (stale) {
+        db.delete(adminSessions).where(eq(adminSessions.idHash, idHash)).run();
+        return null;
+      }
+      db.update(adminSessions)
+        .set({ lastSeenAt: now })
+        .where(eq(adminSessions.idHash, idHash))
+        .run();
+      return { csrfToken: row.csrfToken };
     },
-    currentEmail(request) {
-      const raw = request.cookies[SESSION_COOKIE];
-      if (!raw) return null;
-      const unsigned = request.unsignCookie(raw);
-      if (!unsigned.valid || unsigned.value !== config.ADMIN_EMAIL) return null;
-      return unsigned.value;
+
+    closeSession(request, reply) {
+      const id = request.cookies[cookieName];
+      if (id)
+        db.delete(adminSessions)
+          .where(eq(adminSessions.idHash, sha256(id)))
+          .run();
+      reply.clearCookie(cookieName, { path: '/', secure: production, sameSite: 'strict' });
     },
   };
 
   app.decorate('auth', auth);
   app.decorate('requireAdmin', async (request, reply) => {
-    if (auth.currentEmail(request) === null) {
+    const session = auth.findSession(request);
+    if (session === null) {
       await reply.code(401).send({ error: 'unauthorized', message: 'Authentification requise.' });
+      return;
+    }
+    const token = request.headers['x-csrf-token'];
+    if (
+      !SAFE_METHODS.has(request.method) &&
+      (typeof token !== 'string' || !sameText(token, session.csrfToken))
+    ) {
+      await reply.code(403).send({ error: 'forbidden', message: 'Jeton de sécurité invalide.' });
     }
   });
 }
 
-export default fp(authPlugin, { name: 'auth', dependencies: ['config'] });
+export default fp(authPlugin, { name: 'auth', dependencies: ['config', 'db'] });

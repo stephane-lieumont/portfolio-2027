@@ -71,7 +71,7 @@ API-side:
 pnpm --filter @portfolio/api db:seed       # load media, tools, Stack, projects, 3D pieces (idempotent)
 pnpm --filter @portfolio/api db:generate   # migration after a schema change
 pnpm --filter @portfolio/api db:studio     # database browser
-pnpm --filter @portfolio/api admin:hash    # argon2 hash for the admin password
+pnpm --filter @portfolio/api admin:setup   # the admin's GitHub secrets: email, argon2id hash, TOTP secret
 ```
 
 The site is prerendered from the API (ADR-0008, ADR-0022): `pnpm --filter @portfolio/web build` reads `CONTENT_API_URL` (default `http://localhost:3000`) and fails if no seeded API answers there. `pnpm build:site` starts one for the build and stops it.
@@ -92,7 +92,7 @@ The CSP hashes of the inline scripts are written by the build to `dist/web/nginx
 
 Everything goes through `.env`, modelled on `.env.example`. The defaults are fine for local development.
 
-In production the API refuses to start if `ADMIN_PASSWORD_HASH` is empty or if `SESSION_SECRET` is still at its development value.
+In production the API refuses to start without `ADMIN_PASSWORD_HASH` and `ADMIN_TOTP_SECRET` (ADR-0019).
 
 ## Conventions
 
