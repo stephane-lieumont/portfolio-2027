@@ -110,6 +110,23 @@ export function decorateSections(root: ParentNode): void {
 /** Two values the same, for a comparison of content. */
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** The positions of the longest run of known (≥ 0), rising values: the items that did not move. */
+function longestRising(values: readonly number[]): Set<number> {
+  const runs: number[][] = [];
+  values.forEach((value, i) => {
+    let best: number[] = [];
+    if (value >= 0) {
+      runs.forEach((run, j) => {
+        const last = values[j] ?? -1;
+        if (last >= 0 && last < value && run.length > best.length) best = run;
+      });
+    }
+    runs.push(value >= 0 ? [...best, i] : []);
+  });
+  const longest = runs.reduce((a, b) => (b.length > a.length ? b : a), []);
+  return new Set(longest);
+}
+
 function mark(element: Element | null | undefined, changed: boolean): void {
   if (element && element.classList.contains('adm-changed') !== changed) {
     element.classList.toggle('adm-changed', changed);
@@ -172,8 +189,14 @@ export function markChanges(
   mark(root.querySelector('.contact__lede'), !same(shown.contact.lede, live.contact.lede));
   mark(root.querySelector('.legal__title'), !same(shown.legal.title, live.legal.title));
   mark(root.querySelector('.legal__lede'), !same(shown.legal.lede, live.legal.lede));
+  // New, rewritten or moved: a section pushed down by one added above it, or
+  // passed by one dragged over it, keeps its place among the others.
+  const was = shown.legal.sections.map((section) =>
+    live.legal.sections.findIndex((candidate) => same(candidate, section)),
+  );
+  const kept = longestRising(was);
   root.querySelectorAll('.legal__section').forEach((section, i) => {
-    mark(section, !same(shown.legal.sections[i], live.legal.sections[i]));
+    mark(section, !kept.has(i));
   });
 
   for (const work of works) {

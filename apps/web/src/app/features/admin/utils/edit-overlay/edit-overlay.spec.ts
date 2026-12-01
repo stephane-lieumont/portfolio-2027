@@ -2,7 +2,7 @@ import type { AdminWork } from '@portfolio/shared-types/admin';
 import { describe, expect, it } from 'vitest';
 
 import { PUBLISHED_CONTENT } from '@core/stores/content/content.store';
-import { decorateSections, decorateWorks, workState } from './edit-overlay';
+import { decorateSections, decorateWorks, markChanges, workState } from './edit-overlay';
 
 const [project] = PUBLISHED_CONTENT.projects;
 
@@ -100,5 +100,31 @@ describe('decorateSections', () => {
     decorateWorks(root, () => undefined, 'cgi');
     expect(root.querySelectorAll('.adm-add')).toHaveLength(1);
     expect(root.querySelector('.adm-add')?.textContent).toBe('+ Ajouter une œuvre');
+  });
+});
+
+describe('markChanges on the legal notice', () => {
+  const changed = (order: readonly number[]) => {
+    const live = PUBLISHED_CONTENT;
+    const sections = order.map((i) =>
+      i < 0
+        ? { ...live.legal.sections[0]!, heading: { fr: 'Nouvelle', en: 'New' } }
+        : live.legal.sections[i]!,
+    );
+    const root = document.createElement('div');
+    root.innerHTML = sections.map(() => '<section class="legal__section"></section>').join('');
+    markChanges(root, { ...live, legal: { ...live.legal, sections } }, live, [], 'dev');
+    return [...root.querySelectorAll('.legal__section')].map((s) =>
+      s.classList.contains('adm-changed'),
+    );
+  };
+
+  it('marks a section added, not the sections it pushed down', () => {
+    expect(changed([-1, 0, 1, 2])).toEqual([true, false, false, false]);
+  });
+
+  it('marks the section moved, not the ones it passed', () => {
+    expect(changed([0, 2, 3, 1])).toEqual([false, false, false, true]);
+    expect(changed([0, 1, 2])).toEqual([false, false, false]);
   });
 });

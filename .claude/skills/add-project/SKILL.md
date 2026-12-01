@@ -7,7 +7,15 @@ description: Add a project to the portfolio end to end — write the copy, uploa
 
 A project is made of **copy** (written), **media** (uploaded to MinIO) and a **database entry** (created through the API). All three must be consistent before publishing.
 
-## The API is read-only for now
+## Once the back office has published, it owns the works
+
+From the first publication in edit mode (`/admin`), the seed no longer writes
+works: adding an entry to `content.ts` and running `db:seed` silently does
+nothing. A work is then added in edit mode (« + Ajouter un projet »), drafted
+and published from there. The interim flow below only applies to a database
+the back office has never published to.
+
+## The interim flow, before the back office
 
 Read `.claude/runtime/STATUS.md` before following anything below. Since
 ADR-0022 the API serves projects and 3D pieces read-only and there is no back

@@ -3,17 +3,18 @@ import {
   type PagesPreview,
   type WorkIssue,
   pagePublishIssues,
+  publishablePage,
   stackSectionSchema,
 } from '@portfolio/shared-types/admin';
 import { legalPageSchema } from '@portfolio/shared-types/legal';
-import type { StackEntry } from '@portfolio/shared-types/stack';
+import { type StackEntry, expertisePointSchema } from '@portfolio/shared-types/stack';
 import {
   type WorldKey,
   contactPageSchema,
   siteSettingsSchema,
   worldPageSchema,
 } from '@portfolio/shared-types/world';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, ne } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 
@@ -106,7 +107,7 @@ function stackEntries(references: References, domain: WorldKey, section: unknown
         domain,
         position,
         tool: resolveTool(references, tool),
-        points: Array.isArray(entry['points']) ? entry['points'] : [],
+        points: expertisePointSchema.array().safeParse(entry['points']).data ?? [],
       },
     ];
   });
@@ -169,14 +170,27 @@ export function pagesPreview(
 }
 
 /** Puts a complete page draft online and keeps its version. Inside the publish transaction. */
-export function publishPage(tx: Tx, key: PageKey, document: Record<string, unknown>, now: string) {
+export function publishPage(tx: Tx, key: PageKey, draft: Record<string, unknown>, now: string) {
+  const document = publishablePage(key, draft);
   const domain = stackDomain(key);
   if (domain) {
     const { entries } = stackSectionSchema.parse(document);
+    // Entry ids come from the browser and the table's key spans both worlds:
+    // one already taken elsewhere gets a fresh id rather than failing the publish.
+    const taken = new Set(
+      tx
+        .select({ id: stack.id })
+        .from(stack)
+        .where(ne(stack.domain, domain))
+        .all()
+        .map((row) => row.id),
+    );
     tx.delete(stack).where(eq(stack.domain, domain)).run();
     entries.forEach((entry, position) => {
+      const id = taken.has(entry.id) ? randomUUID() : entry.id;
+      taken.add(id);
       tx.insert(stack)
-        .values({ ...entry, domain, position, createdAt: now, updatedAt: now })
+        .values({ ...entry, id, domain, position, createdAt: now, updatedAt: now })
         .run();
     });
   } else {

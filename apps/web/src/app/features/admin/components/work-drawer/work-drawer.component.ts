@@ -314,11 +314,13 @@ export class WorkDrawerComponent {
     if (!work.published) {
       await this.store.discardDraft(work);
     } else {
-      await this.store.save(work, {
+      const state = await this.store.save(work, {
         document: documentOf(this.form()),
         visible: this.visible(),
         deleted: true,
       });
+      // The status line says why the deletion did not go through.
+      if (state !== 'saved') return;
     }
     this.close();
   }

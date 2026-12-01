@@ -280,20 +280,26 @@ describe('« Publier le site »', () => {
     assert.equal(workIn(await content(), LEDGER.id).published?.visible, false);
   });
 
-  it('deletes a work, with its history, only once published', async () => {
-    await save('dev', LEDGER.id, LEDGER);
-    await publish();
+  it('deletes a work once published, and a later seed does not bring it back', async () => {
     await save('dev', LEDGER.id, LEDGER, { deleted: true });
     assert.ok((await publicTitles()).includes(LEDGER.title.fr));
 
-    await publish();
+    const result = await publish();
+    assert.deepEqual(result.published, [{ kind: 'dev', id: LEDGER.id }]);
     assert.ok(!(await publicTitles()).includes(LEDGER.title.fr));
     assert.equal(
       (await content()).works.find((work) => work.id === LEDGER.id),
       undefined,
     );
-    const versions = await as({ method: 'GET', url: `/api/admin/works/dev/${LEDGER.id}/versions` });
-    assert.deepEqual(versions.json(), []);
+
+    seedContent(database.db, {
+      media: MEDIA,
+      tools: TOOLS,
+      stack: STACK,
+      projects: PROJECTS,
+      artworks: ARTWORKS,
+    });
+    assert.ok(!(await publicTitles()).includes(LEDGER.title.fr));
   });
 });
 
@@ -399,6 +405,37 @@ describe('the pages', () => {
       served.map((entry) => entry.id),
       reversed.map((entry) => entry.id),
     );
+  });
+
+  it('publish a Stack whose entry reuses an id the other world holds', async () => {
+    const [dev] = STACK.filter((entry) => entry.domain === 'dev');
+    const cgi = STACK.filter((entry) => entry.domain === 'cgi').map(({ id, tool, points }) => ({
+      id,
+      tool,
+      points,
+    }));
+    const borrowed = [{ ...cgi[0], id: dev.id }, ...cgi.slice(1)];
+    await savePage('stack-cgi', { entries: borrowed });
+    const result = await publish();
+    assert.deepEqual(result.publishedPages, ['stack-cgi']);
+    const served = (key: string) =>
+      app
+        .inject({ method: 'GET', url: `/api/stack?domain=${key}` })
+        .then((r) => r.json<unknown[]>());
+    assert.equal((await served('cgi')).length, borrowed.length);
+    assert.ok((await served('dev')).length > 0);
+  });
+
+  it('keep a page’s text trimmed once published', async () => {
+    await savePage('settings', {
+      ...SITE_SETTINGS,
+      roleLine: { fr: '  Lead Tech  ', en: 'Lead Tech' },
+    });
+    await publish();
+    const pages = (await app.inject({ method: 'GET', url: '/api/pages' })).json<{
+      settings: { roleLine: { fr: string } };
+    }>();
+    assert.equal(pages.settings.roleLine.fr, 'Lead Tech');
   });
 
   it('refuse an unknown page and a draft with a key the page does not have', async () => {

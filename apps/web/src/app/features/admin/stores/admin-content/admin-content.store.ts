@@ -43,6 +43,7 @@ export class AdminContentStore {
   readonly failed = signal(false);
   readonly view = signal<AdminView>('draft');
   readonly saveState = signal<Readonly<Record<string, SaveState>>>({});
+  private readonly saving = new Map<string, Promise<SaveState>>();
 
   readonly pending = computed(() => this.works().filter((work) => work.draft !== null));
   readonly pendingPages = computed(() => this.pages().filter((page) => page.draft !== null));
@@ -72,7 +73,10 @@ export class AdminContentStore {
       contact: PUBLISHED_CONTENT.contact,
       legal: PUBLISHED_CONTENT.legal,
     };
-    return { ...PUBLISHED_CONTENT, ...pages, projects, artworks };
+    // The API's tools, not the build's: a tool added since the last build can
+    // already be picked, and the pages look it up by slug.
+    const tools = this.tools().length > 0 ? this.tools() : PUBLISHED_CONTENT.tools;
+    return { ...PUBLISHED_CONTENT, ...pages, tools, projects, artworks };
   }
 
   work(id: string): AdminWork | undefined {
@@ -105,8 +109,12 @@ export class AdminContentStore {
   }
 
   /** Autosave. Resolves with the state its status line shows. */
-  async save(work: AdminWork, change: Omit<WorkDraftInput, 'revision'>): Promise<SaveState> {
+  save(work: AdminWork, change: Omit<WorkDraftInput, 'revision'>): Promise<SaveState> {
     this.setState(work.id, 'saving');
+    return this.inTurn(work.id, () => this.put(work, change));
+  }
+
+  private async put(work: AdminWork, change: Omit<WorkDraftInput, 'revision'>): Promise<SaveState> {
     const current = this.work(work.id) ?? work;
     try {
       const saved = await firstValueFrom(
@@ -128,8 +136,12 @@ export class AdminContentStore {
   }
 
   /** A page's autosave: its draft, and the pages' preview with it. */
-  async savePage(key: PageKey, document: Record<string, unknown>): Promise<SaveState> {
+  savePage(key: PageKey, document: Record<string, unknown>): Promise<SaveState> {
     this.setState(key, 'saving');
+    return this.inTurn(key, () => this.putPage(key, document));
+  }
+
+  private async putPage(key: PageKey, document: Record<string, unknown>): Promise<SaveState> {
     try {
       const saved = await firstValueFrom(
         this.http.put<{ page: AdminPage; preview: PagesPreview }>(
@@ -204,6 +216,21 @@ export class AdminContentStore {
     return result;
   }
 
+  /**
+   * One save at a time per work or page: each carries the revision the one
+   * before it returned, or a slow answer would make the next save conflict
+   * with its own predecessor.
+   */
+  private inTurn(id: string, save: () => Promise<SaveState>): Promise<SaveState> {
+    const before = this.saving.get(id);
+    const next = before ? before.then(save) : save();
+    this.saving.set(id, next);
+    void next.then(() => {
+      if (this.saving.get(id) === next) this.saving.delete(id);
+    });
+    return next;
+  }
+
   private replace(saved: AdminWork): void {
     this.works.update((works) => works.map((work) => (work.id === saved.id ? saved : work)));
   }
@@ -221,7 +248,7 @@ export class AdminContentStore {
 function failureOf(error: unknown): SaveState {
   if (!(error instanceof HttpErrorResponse) || error.status === 0) return 'offline';
   if (error.status === 409) return 'conflict';
-  if (error.status === 401) return 'signed-out';
+  if (error.status === 401 || error.status === 403) return 'signed-out';
   if (error.status === 422 || error.status === 400) return 'refused';
   return 'offline';
 }

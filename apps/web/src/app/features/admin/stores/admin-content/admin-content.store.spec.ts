@@ -112,6 +112,21 @@ describe('AdminContentStore', () => {
     expect(store.work(online.id)?.draft?.revision).toBe(4);
   });
 
+  it('sends a second save only once the first answered, with the revision it returned', async () => {
+    await load([drafted]);
+    const change = { document: { id: online.id }, visible: true, deleted: false };
+    const first = store.save(drafted, change);
+    const second = store.save(drafted, change);
+    const url = `/api/admin/works/dev/${online.id}/draft`;
+    http.expectOne(url).flush({ ...drafted, draft: { ...drafted.draft!, revision: 4 } });
+    expect(await first).toBe('saved');
+
+    const next = http.expectOne(url);
+    expect(next.request.body).toMatchObject({ revision: 4 });
+    next.flush({ ...drafted, draft: { ...drafted.draft!, revision: 5 } });
+    expect(await second).toBe('saved');
+  });
+
   it('reports a conflict, an expired session and a refusal for the status line', async () => {
     await load([drafted]);
     for (const [status, state] of [

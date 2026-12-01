@@ -9,7 +9,12 @@ import { ContentStore } from '@core/stores/content/content.store';
 
 type Run =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'page'; readonly text: string; readonly path: string }
+  | {
+      readonly kind: 'page';
+      readonly text: string;
+      readonly path: string;
+      readonly fragment: string | undefined;
+    }
   | { readonly kind: 'external'; readonly text: string; readonly href: string };
 
 /**
@@ -20,10 +25,16 @@ export function runsOf(paragraph: string): Run[] {
   return inlineRuns(paragraph).map((run): Run => {
     if (run.kind === 'text') return run;
     if (!run.href.startsWith('/')) return { kind: 'external', text: run.text, href: run.href };
-    const [first = '', ...rest] = run.href.slice(1).split('/');
+    const [route = '', fragment] = run.href.split('#');
+    const [first = '', ...rest] = route.slice(1).split('/');
     const section = Object.values(SECTIONS).find((paths) => paths.fr === first);
     const local = section ? section[SITE_LOCALE] : first;
-    return { kind: 'page', text: run.text, path: `/${[local, ...rest].join('/')}` };
+    return {
+      kind: 'page',
+      text: run.text,
+      path: `/${[local, ...rest].join('/')}`,
+      fragment: fragment || undefined,
+    };
   });
 }
 

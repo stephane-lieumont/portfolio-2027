@@ -10,13 +10,15 @@ const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
 /**
  * A paragraph read into text and links: `[texte](/chemin)` or
- * `[texte](https://…)`. Anything else stays text, brackets included.
+ * `[texte](https://…)`. Anything else stays text, brackets included, and so
+ * does a link to an address that is not allowed.
  */
 export function inlineRuns(paragraph: string): Inline[] {
   const runs: Inline[] = [];
   let last = 0;
   for (const match of paragraph.matchAll(LINK)) {
     const [whole, text = '', href = ''] = match;
+    if (!isAllowedHref(href)) continue;
     if (match.index > last) runs.push({ kind: 'text', text: paragraph.slice(last, match.index) });
     runs.push({ kind: 'link', text, href });
     last = match.index + whole.length;

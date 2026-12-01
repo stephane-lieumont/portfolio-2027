@@ -439,11 +439,22 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         const where = and(eq(works.kind, kind), eq(works.id, id));
         const forDraft = and(eq(workDrafts.kind, kind), eq(workDrafts.id, id));
         if (draft.deleted) {
-          tx.delete(works).where(where).run();
-          tx.delete(workVersions)
-            .where(and(eq(workVersions.kind, kind), eq(workVersions.workId, id)))
-            .run();
+          const row = tx.select().from(works).where(where).get();
           tx.delete(workDrafts).where(forDraft).run();
+          if (!row) continue;
+          tx.delete(works).where(where).run();
+          // Its versions stay, with what it last was: a version is what tells
+          // the seed the back office owns the works, so the next seed does not
+          // bring this one back, even when it was never edited before.
+          tx.insert(workVersions)
+            .values({
+              id: randomUUID(),
+              kind,
+              workId: id,
+              document: row.document,
+              publishedAt: now,
+            })
+            .run();
           published.push({ kind, id });
           continue;
         }

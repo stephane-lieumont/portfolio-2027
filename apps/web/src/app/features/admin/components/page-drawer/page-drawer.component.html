@@ -189,7 +189,7 @@
                       @if (entry.mask) {
                         <span class="ico" [style.--mask]="entry.mask" aria-hidden="true"></span>
                       }
-                      <span
+                      <span class="stack-item__name"
                         ><strong>{{ entry.name }}</strong>
                         <small>{{ entry.points.length }} point(s)</small></span
                       >
@@ -223,7 +223,9 @@
                               type="button"
                               class="grip"
                               data-handle
-                              [attr.aria-label]="'Déplacer le point ' + (j + 1)"
+                              [attr.aria-label]="
+                                'Déplacer le point ' + (j + 1) + ' (flèches haut et bas)'
+                              "
                             >
                               ⋮⋮
                             </button>
@@ -305,16 +307,20 @@
               <ol class="steps" appSortable (reorder)="reorderList(['sections'], $event)">
                 @for (section of sections(); track $index; let i = $index) {
                   <li class="stack-item" [attr.data-index]="i">
-                    <div class="stack-item__head stack-item__head--plain">
+                    <div class="stack-item__head">
                       <button
                         type="button"
                         class="grip"
                         data-handle
-                        [attr.aria-label]="'Déplacer la section ' + (section.heading.fr || i + 1)"
+                        [attr.aria-label]="
+                          'Déplacer la section ' +
+                          (section.heading.fr || i + 1) +
+                          ' (flèches haut et bas)'
+                        "
                       >
                         ⋮⋮
                       </button>
-                      <span
+                      <span class="stack-item__name"
                         ><strong>{{ section.heading.fr || 'Nouvelle section' }}</strong>
                         <small>{{ section.paragraphs.length }} paragraphe(s)</small></span
                       >
@@ -363,7 +369,9 @@
                               type="button"
                               class="grip"
                               data-handle
-                              [attr.aria-label]="'Déplacer le paragraphe ' + (j + 1)"
+                              [attr.aria-label]="
+                                'Déplacer le paragraphe ' + (j + 1) + ' (flèches haut et bas)'
+                              "
                             >
                               ⋮⋮
                             </button>

@@ -102,15 +102,22 @@ describe('runsOf', () => {
       runsOf('Écrire via [le formulaire](/contact), ou [cnil.fr](https://www.cnil.fr/).'),
     ).toEqual([
       { kind: 'text', text: 'Écrire via ' },
-      { kind: 'page', text: 'le formulaire', path: '/contact' },
+      { kind: 'page', text: 'le formulaire', path: '/contact', fragment: undefined },
       { kind: 'text', text: ', ou ' },
       { kind: 'external', text: 'cnil.fr', href: 'https://www.cnil.fr/' },
       { kind: 'text', text: '.' },
     ]);
-    expect(runsOf('[x](/mentions-legales)')[0]).toEqual({
+    expect(runsOf('[x](/mentions-legales#cookies)')[0]).toEqual({
       kind: 'page',
       text: 'x',
       path: '/mentions-legales',
+      fragment: 'cookies',
     });
+  });
+
+  it('leaves a link to an address that is not allowed as plain text', () => {
+    for (const href of ['javascript:alert(1)', '//evil.example', '/\\evil.example']) {
+      expect(runsOf(`[x](${href})`)).toEqual([{ kind: 'text', text: `[x](${href})` }]);
+    }
   });
 });

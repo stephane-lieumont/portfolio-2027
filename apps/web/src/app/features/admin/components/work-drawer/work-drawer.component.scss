@@ -429,10 +429,18 @@
   }
 
   .stack-item__head {
-    display: grid;
-    grid-template-columns: 28px auto 1fr 28px 28px;
+    display: flex;
     gap: 8px;
     align-items: center;
+  }
+
+  .stack-item__name {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    align-items: baseline;
+    min-inline-size: 0;
 
     small {
       color: var(--adm-muted);

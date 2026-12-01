@@ -203,6 +203,11 @@ export function pagePublishIssues(key: PageKey, document: unknown): WorkIssue[] 
   return issuesWith(pageSchemas[key], document);
 }
 
+/** A page ready to publish, as its schema cleans it (trimmed text). Throws if it is not ready. */
+export function publishablePage(key: PageKey, document: unknown): Record<string, unknown> {
+  return pageSchemas[key].parse(document);
+}
+
 /** What a page draft may not hold even while it is written: as for a work. */
 export function pageDraftRefusals(key: PageKey, document: unknown): WorkIssue[] {
   return pagePublishIssues(key, document).filter(
