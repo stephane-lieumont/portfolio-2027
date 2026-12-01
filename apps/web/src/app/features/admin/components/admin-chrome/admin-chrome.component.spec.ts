@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { AdminWork } from '@portfolio/shared-types/admin';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AdminWork, Publication } from '@portfolio/shared-types/admin';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API_BASE_URL } from '@core/config/api.config';
 import { PUBLISHED_CONTENT } from '@core/stores/content/content.store';
@@ -84,7 +84,19 @@ beforeEach(async () => {
   http
     .expectOne('/api/admin/content')
     .flush({ works: [ready, blocked], tools: [], pages: [], preview: null, live: null });
+  http
+    .expectOne('/api/admin/publications')
+    .flush({ latest: null, lastLive: null, builderSeenAt: null });
   await settle(50);
+});
+
+const build = (status: Publication['status'], log: string | null = null): Publication => ({
+  id: 1,
+  status,
+  requestedAt: '2026-12-01T12:00:00.000Z',
+  startedAt: null,
+  finishedAt: status === 'live' ? new Date().toISOString() : null,
+  log,
 });
 
 afterEach(() => {
@@ -139,10 +151,84 @@ describe('AdminChromeComponent', () => {
     http
       .expectOne('/api/admin/content')
       .flush({ works: [blocked], tools: [], pages: [], preview: null, live: null });
+    http
+      .expectOne('/api/admin/publications')
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
     await settle();
-    expect(host.querySelector('.adm-dialog [role="status"]')?.textContent).toContain(
-      '1 modification(s) publiée(s), 1 encore à compléter.',
-    );
+    const said = host.querySelector('.adm-dialog [role="status"]')?.textContent;
+    expect(said).toContain('1 modification(s) publiée(s), 1 encore à compléter.');
+    expect(said).toContain('Le site public se reconstruit');
+    // The bar's slot still counts the draft left to complete.
+    expect(host.querySelector('.adm-pending')?.textContent).toContain('1 modification(s)');
+  });
+
+  it('follows the rebuild until the public site is up to date', async () => {
+    // Everything published: the bar's slot says where the public site stands.
+    fixture.componentInstance['store'].works.set([]);
+    vi.useFakeTimers();
+    try {
+      fixture.componentInstance['store'].publications.set({
+        latest: build('building'),
+        lastLive: null,
+        builderSeenAt: new Date().toISOString(),
+      });
+      void fixture.componentInstance['store'].refreshPublications();
+      http.expectOne('/api/admin/publications').flush({
+        latest: build('building'),
+        lastLive: null,
+        builderSeenAt: new Date().toISOString(),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(host.querySelector('.adm-pending')?.textContent).toContain('Mise en ligne…');
+
+      await vi.advanceTimersByTimeAsync(4_000);
+      http.expectOne('/api/admin/publications').flush({
+        latest: build('live'),
+        lastLive: build('live'),
+        builderSeenAt: new Date().toISOString(),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const slot = host.querySelector('.adm-pending');
+      expect(slot?.textContent).toContain('Tout est en ligne');
+      expect(slot?.getAttribute('title')).toMatch(/Site public à jour à \d\d:\d\d/);
+      await vi.advanceTimersByTimeAsync(10_000);
+      http.expectNone('/api/admin/publications');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says a rebuild failed, shows its log and starts it again on request', async () => {
+    fixture.componentInstance['store'].publications.set({
+      latest: build('failed', 'JavaScript heap out of memory'),
+      lastLive: null,
+      builderSeenAt: new Date().toISOString(),
+    });
+    await settle();
+    // Failure shows in the bar's slot once nothing is left to publish.
+    fixture.componentInstance['store'].works.set([]);
+    await settle();
+    expect(host.querySelector('.adm-pending.is-failed')?.textContent).toContain('échouée');
+    button('Publier le site').click();
+    await settle();
+    expect(host.querySelector('.adm-log')?.textContent).toContain('heap out of memory');
+
+    button('Relancer la mise en ligne').click();
+    await settle();
+    http
+      .expectOne(
+        (request) => request.method === 'POST' && request.url === '/api/admin/publications',
+      )
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
+    await settle();
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/admin/publications')
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
+    await settle();
+    expect(host.querySelector('.adm-failed')).toBeNull();
+    expect(host.querySelector('.adm-pending')?.textContent).toContain('Mise en ligne…');
   });
 
   it('asks before dropping every draft, naming them', async () => {
@@ -187,5 +273,18 @@ describe('workTitle', () => {
   it('names a work by its French title, else its English one, else what it is', () => {
     expect(workTitle(ready)).toBe(project.title.fr);
     expect(workTitle(blocked)).toBe('Projet sans titre');
+  });
+
+  it('says a rebuild is stuck when the builder stopped asking for work', async () => {
+    fixture.componentInstance['store'].works.set([]);
+    fixture.componentInstance['store'].publications.set({
+      latest: build('queued'),
+      lastLive: null,
+      builderSeenAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    await settle();
+    const slot = host.querySelector('.adm-pending.is-failed');
+    expect(slot?.textContent).toContain('Mise en ligne bloquée');
+    expect(slot?.getAttribute('title')).toContain('builder ne répond plus');
   });
 });

@@ -25,6 +25,7 @@ env:
   REGISTRY: ghcr.io
   API_IMAGE: ghcr.io/stephane-lieumont/portfolio-2027-api
   SITE_IMAGE: ghcr.io/stephane-lieumont/portfolio-2027-site
+  BUILDER_IMAGE: ghcr.io/stephane-lieumont/portfolio-2027-builder
   TAG: ${{ inputs.tag || github.ref_name }}
   REBUILD: ${{ github.event_name == 'push' }}
 
@@ -169,16 +170,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # Built from this very dist: the CSP hashes match the pages it serves.
-      - name: Build and push the site image
+      # The site image carries this version's pages as its first release; the
+      # builder rebuilds them on the VPS after each publish (ADR-0025).
+      - name: Build and push the site and builder images
         run: |
-          docker build -f apps/web/Dockerfile -t "$SITE_IMAGE:$TAG" apps/web
+          docker build -f apps/web/Dockerfile --build-arg "SITE_RELEASE=$TAG" -t "$SITE_IMAGE:$TAG" apps/web
+          docker build -f apps/web/builder.Dockerfile -t "$BUILDER_IMAGE:$TAG" .
           docker push "$SITE_IMAGE:$TAG"
+          docker push "$BUILDER_IMAGE:$TAG"
 
   deploy-site:
     needs: [deploy-api, build-site]
     if: always() && needs.deploy-api.result == 'success' && (needs.build-site.result == 'success' || needs.build-site.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: production-ssh
     steps:
       - name: Deploy the site

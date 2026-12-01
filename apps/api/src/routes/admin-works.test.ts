@@ -22,6 +22,7 @@ import { loadConfig } from '../config.ts';
 import { type OpenDatabase, openDatabase } from '../db/open-database.ts';
 import { ARTWORKS, PROJECTS } from '../db/seed/content.ts';
 import { MEDIA } from '../db/seed/media.ts';
+import { publicationsState } from '../db/publications/publications.ts';
 import { CONTACT_PAGE, SITE_SETTINGS, WORLD_PAGES } from '../db/seed/pages.ts';
 import { seedContent } from '../db/seed/seed.ts';
 import { STACK } from '../db/seed/stack.ts';
@@ -63,6 +64,7 @@ beforeEach(async () => {
     ADMIN_EMAIL: EMAIL,
     ADMIN_PASSWORD_HASH: hash,
     ADMIN_TOTP_SECRET: SECRET,
+    BUILDER_TOKEN: 'b'.repeat(40),
   });
   app = Fastify();
   await app.register(
@@ -371,6 +373,8 @@ describe('the pages', () => {
     const result = await publish();
     assert.deepEqual(result.publishedPages, ['world-dev']);
     assert.equal((await publicPages()).worlds.dev.roleWord.fr, 'CTO');
+    // What went online asks for the static site to be rebuilt (ADR-0025).
+    assert.equal(publicationsState(database.db).latest?.status, 'queued');
 
     const versions = await as({ method: 'GET', url: '/api/admin/pages/world-dev/versions' });
     const [version] = versions.json<PageVersion[]>();
@@ -389,6 +393,7 @@ describe('the pages', () => {
     const page = all.pages.find((candidate) => candidate.key === 'world-dev');
     assert.ok(page?.issues.some((issue) => issue.path[0] === 'scrub'));
     assert.equal((await publish()).blockedPages[0]?.key, 'world-dev');
+    assert.equal(publicationsState(database.db).latest, null);
   });
 
   it('refuse an eyebrow tool that does not exist', async () => {

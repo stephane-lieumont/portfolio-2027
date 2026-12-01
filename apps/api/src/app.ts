@@ -16,6 +16,7 @@ import adminWorkRoutes from './routes/admin-works.ts';
 import contactRoutes from './routes/contact.ts';
 import contentRoutes from './routes/content.ts';
 import healthRoutes from './routes/health.ts';
+import publicationRoutes from './routes/publications.ts';
 
 // Visitors' addresses are kept only in the reverse proxy's access logs, which
 // are deleted after twelve months as the legal notice promises. The API logs
@@ -51,6 +52,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(adminWorkRoutes);
   await app.register(adminToolRoutes);
   await app.register(adminMediaRoutes);
+  await app.register(publicationRoutes);
 
   return app;
 }

@@ -186,3 +186,17 @@ export const adminSessions = sqliteTable('admin_sessions', {
   lastSeenAt: integer('last_seen_at').notNull(),
   expiresAt: integer('expires_at').notNull(),
 });
+
+/**
+ * The static site's rebuilds (ADR-0025), one row per request. Publishes made
+ * while one is queued join it: there is never more than one queued row.
+ */
+export const publications = sqliteTable('publications', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  status: text('status', { enum: ['queued', 'building', 'live', 'failed'] }).notNull(),
+  requestedAt: integer('requested_at').notNull(),
+  startedAt: integer('started_at'),
+  finishedAt: integer('finished_at'),
+  release: text('release'),
+  log: text('log'),
+});

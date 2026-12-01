@@ -142,6 +142,10 @@
     color: var(--adm-muted);
     font-size: 13px;
 
+    &.is-failed {
+      color: var(--adm-danger);
+    }
+
     b {
       color: var(--adm-warn);
       font-weight: 600;
@@ -258,6 +262,32 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-block-start: 16px;
+  }
+
+  .adm-failed {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin-block-end: 16px;
+    padding: 12px;
+    border: 1px solid var(--adm-danger);
+    border-radius: 10px;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .adm-log {
+    max-block-size: 240px;
+    overflow: auto;
+    margin: 8px 0 0;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--adm-ground);
+    color: var(--adm-muted);
+    font-size: 11px;
+    white-space: pre-wrap;
   }
 
   .adm-hint {

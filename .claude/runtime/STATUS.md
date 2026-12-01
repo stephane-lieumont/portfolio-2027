@@ -113,9 +113,73 @@ too. Locally the trees are two dev servers (`pnpm dev` on 4300,
 `dev:en` on another port), so the link only lands under nginx.
 **Not yet**: a media library to browse and reuse images, the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
-previewing a project page or an unpublished work's page, and the rebuild on
-publish (#56): until then a publication changes the database, and the
-public site only at the next deploy.
+previewing a project page or an unpublished work's page.
+
+**Rebuild on publish (`feat/publish-rebuild`, #56, ADR-0025 amended
+2026-12-01)**
+
+_How it works:_
+
+- A publish that put something online queues a row in `publications`
+  (migration 0009). Publishes made while one waits join it.
+- The builder (`apps/web/builder.Dockerfile`, `scripts/builder.mjs`) polls
+  `/api/builder/next` with `BUILDER_TOKEN`. It runs the web build at `nice 19`
+  with one worker, against the API, then installs the output as
+  `releases/<date>` in the site volume.
+- It swaps `current` between two CSP reloads: merged hashes, then new
+  hashes. Each reload is acknowledged by the site container
+  (`nginx/site-start.sh` watches `csp.conf` and writes `csp.applied`).
+- It keeps three releases and reports `live` or `failed` with the end of the
+  log.
+- A new release carries the replaced release's own hashed chunks
+  (`assets.txt`), so tabs opened before a swap keep working.
+- Replaced images are pruned when a build goes live, not at publish.
+- Tool edits and alt-text edits on online images also queue a rebuild.
+- A `building` row is marked interrupted when the (single) builder asks for
+  work again.
+- The API reports `builderSeenAt`; the bar says « Mise en ligne bloquée »
+  when a request waits a minute with no builder asking.
+- `deploy.sh` asks for a rebuild after each site deploy
+  (`src/scripts/request-build.ts`). It never rolls back by itself onto a
+  pre-volume site image: the image carries the label
+  `org.portfolio.site-volume`.
+
+_The site image:_
+
+- It serves `/srv/site/current/browser`, reads its hashes from
+  `/srv/site/csp.conf`, and carries its version's pages as
+  `releases/image-<tag>`.
+- It installs that release only when the version changes.
+
+_In the back office:_
+
+- The bar's status slot, once nothing is left to publish, reads
+  « Mise en ligne… », « Tout est en ligne » (time in the title) or
+  « Mise en ligne échouée ».
+- « Publier le site » shows a failure's log and « Relancer la mise en
+  ligne » (`POST /api/admin/publications`).
+- Without `BUILDER_TOKEN` (development) nothing is queued and the dialog says
+  the pages change at the next deploy.
+
+_Tests:_
+
+- API: the queue and the routes.
+- `scripts/builder.test.mjs`: install, swap order, pruning.
+- `test:site-image`: the volume, the CSP reload, a restart keeping a newer
+  release.
+- `test:builder-image` (CI `site image`): one publication end to end
+  through the real builder image.
+- Measured: 1.64 GB peak; OOM at 1.2 GB; passes with the VPS's new 2 GB
+  swap, 42 s on one CPU.
+
+_Deployment:_
+
+- The deploy workflow pushes `portfolio-2027-builder:<tag>`.
+- **Needs the Infra PR deployed first:** the builder service, the site
+  volume, `BUILDER_TOKEN` in `.env`, the builder stopped during a deploy, and
+  `/api/builder/` refused by the reverse proxy.
+- Without it, the new site image would start on a read-only container
+  without its volume.
 
 **Content store (`refactor/content-store`, ADR-0026, 2026-11-30)** — the
 pages read projects, pieces, the Stack, the world pages, the contact page and

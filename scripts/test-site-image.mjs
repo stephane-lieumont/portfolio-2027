@@ -17,6 +17,7 @@ const dist = join(web, 'dist', 'web');
 const ORIGIN = 'https://stephane-lieumont.fr';
 const IMAGE = `portfolio-site:test-${process.pid}`;
 const CONTAINER = `portfolio-site-test-${process.pid}`;
+const VOLUME = `portfolio-site-test-${process.pid}`;
 
 for (const file of ['prerendered-routes.json', 'nginx/csp-inline-scripts.conf']) {
   if (!existsSync(join(dist, file))) {
@@ -81,9 +82,23 @@ async function waitUntilHealthy() {
 }
 
 before(async () => {
-  docker('build', '-q', '-t', IMAGE, web);
+  docker('build', '-q', '--build-arg', 'SITE_RELEASE=test', '-t', IMAGE, web);
   const port = await freePort();
-  docker('run', '-d', '--name', CONTAINER, '-p', `127.0.0.1:${port}:8080`, IMAGE);
+  // As in production: a read-only container, the pages in the site volume.
+  docker(
+    'run',
+    '-d',
+    '--name',
+    CONTAINER,
+    '--read-only',
+    '--tmpfs',
+    '/tmp',
+    '-v',
+    `${VOLUME}:/srv/site`,
+    '-p',
+    `127.0.0.1:${port}:8080`,
+    IMAGE,
+  );
   base = `http://127.0.0.1:${port}`;
   await waitUntilHealthy();
 });
@@ -91,6 +106,7 @@ before(async () => {
 after(() => {
   spawnSync('docker', ['rm', '-f', CONTAINER]);
   spawnSync('docker', ['rmi', '-f', IMAGE]);
+  spawnSync('docker', ['volume', 'rm', '-f', VOLUME]);
 });
 
 const canonical = (body) => /<link rel="canonical" href="([^"]+)"/.exec(body)?.[1];
@@ -307,6 +323,51 @@ async function launchChrome() {
     },
   };
 }
+
+// The builder's half of a swap is tested with it (apps/web/scripts/builder.test.mjs);
+// this is the site container's half (ADR-0025).
+describe('the site volume', () => {
+  const inside = (script) => docker('exec', CONTAINER, 'sh', '-c', script);
+
+  it('reloads the inline-script hashes when csp.conf changes, and says so', async () => {
+    const extra = `'sha256-${Buffer.alloc(32, 7).toString('base64')}'`;
+    const conf = inside('cat /srv/site/csp.conf').replace('default "', `default "${extra} `);
+    // Written then renamed, as the builder does: nginx never reads half a file.
+    const written = spawnSync(
+      'docker',
+      [
+        'exec',
+        '-i',
+        CONTAINER,
+        'sh',
+        '-c',
+        'cat > /srv/site/csp.conf.tmp && mv /srv/site/csp.conf.tmp /srv/site/csp.conf',
+      ],
+      { input: `${conf}\n` },
+    );
+    assert.equal(written.status, 0);
+    const expected = inside("sha256sum /srv/site/csp.conf | cut -d' ' -f1");
+    const deadline = Date.now() + 10_000;
+    while (inside('cat /srv/site/csp.applied') !== expected) {
+      if (Date.now() > deadline) throw new Error('csp.applied never matched the new csp.conf');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const page = await get('/developpeur');
+    assert.ok(page.headers['content-security-policy'].includes(extra));
+  });
+
+  it('serves the release `current` names, and a restart keeps a newer one', async () => {
+    inside(
+      'cp -R /srv/site/releases/image-test /srv/site/releases/later && ' +
+        'echo "# later" >> /srv/site/releases/later/browser/robots.txt && ' +
+        'ln -sfn releases/later /srv/site/current',
+    );
+    assert.match((await get('/robots.txt')).body, /# later/);
+    docker('restart', CONTAINER);
+    await waitUntilHealthy();
+    assert.match((await get('/robots.txt')).body, /# later/);
+  });
+});
 
 describe('in a browser', { skip: CHROME ? false : 'no Chrome found (set CHROME_PATH)' }, () => {
   let chrome;

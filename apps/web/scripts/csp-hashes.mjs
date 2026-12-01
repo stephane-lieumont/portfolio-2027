@@ -50,3 +50,24 @@ export function cspInlineScriptsConf(pages) {
     '',
   ].join('\n');
 }
+
+/**
+ * Several includes' hashes in one (ADR-0025): while the builder swaps
+ * releases, nginx allows both the pages going out and the pages coming in, so
+ * no visitor gets a page whose inline scripts its policy blocks.
+ */
+export function mergeCspConfs(...confs) {
+  const tokens = new Set(
+    confs.flatMap((conf) => (/default "([^"]*)"/.exec(conf)?.[1] ?? '').split(' ').filter(Boolean)),
+  );
+  const unsafeHashes = tokens.delete("'unsafe-hashes'");
+  const sources = [...tokens].sort();
+  if (unsafeHashes) sources.push("'unsafe-hashes'");
+  return [
+    '# Merged by the builder while it swaps releases (ADR-0025).',
+    'map $host $csp_inline_scripts {',
+    `    default "${sources.join(' ')}";`,
+    '}',
+    '',
+  ].join('\n');
+}

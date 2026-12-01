@@ -4,7 +4,8 @@ name: site image
 # asked what the reverse proxy will ask: every page of both trees, the /
 # redirect, the 404s, the headers, and the contact page in headless Chrome
 # under the CSP. Apart from `verify` because it needs Docker, which GitHub's
-# Ubuntu runners have and `pnpm verify` must not require locally.
+# Ubuntu runners have and `pnpm verify` must not require locally. The builder
+# image (ADR-0025) then runs one publication into that site's volume.
 on:
   pull_request:
   push:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   site-image:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -36,3 +37,5 @@ jobs:
       - run: pnpm build:site
 
       - run: pnpm test:site-image
+
+      - run: pnpm test:builder-image
