@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-01 (V1.1.0 live). Describes `main` (shell, world pages, contact, the
+Last updated 2026-12-01 (V1.2.0 live: rebuild on publish). Describes `main` (shell, world pages, contact, the
 pointer's « fil », the project page, the 404 and the bilingual site's first
 PR, ADR-0017) with `feat/i18n-content` (its second PR, the content in both
 languages), `refactor/app-architecture` (the app's layering, ADR-0018) and
@@ -175,11 +175,10 @@ _Tests:_
 _Deployment:_
 
 - The deploy workflow pushes `portfolio-2027-builder:<tag>`.
-- **Needs the Infra PR deployed first:** the builder service, the site
-  volume, `BUILDER_TOKEN` in `.env`, the builder stopped during a deploy, and
-  `/api/builder/` refused by the reverse proxy.
-- Without it, the new site image would start on a read-only container
-  without its volume.
+- **Live since `v1.2.0` (2026-12-01)**, with Infra #13. The first deploy
+  created the token and the volume, and installed the tag's pages. Its
+  rebuild went live about 2 minutes later, and every inline script of the
+  rebuilt pages is allowed by the served CSP.
 
 **Content store (`refactor/content-store`, ADR-0026, 2026-11-30)** — the
 pages read projects, pieces, the Stack, the world pages, the contact page and
