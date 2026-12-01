@@ -4,7 +4,7 @@
 // can never disagree with the pages themselves.
 import { JSDOM } from 'jsdom';
 
-import { SITE_ORIGIN } from '../src/app/core/i18n/site-paths.ts';
+import { SECTIONS, SITE_ORIGIN } from '../src/app/core/i18n/site-paths.ts';
 
 export const SITEMAP_URL = `${SITE_ORIGIN}/sitemap.xml`;
 
@@ -24,11 +24,41 @@ export function sitemapEntry(html) {
 const escape = (text) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** The sitemap, its entries in address order; `lastmod` is the build's date. */
-export function sitemapXml(entries, lastmod) {
+/**
+ * When a page last changed, by what it shows (Stéphane, 2026-11-15), not by
+ * the build, which runs on every publish: a project page by its project, a
+ * world by its own text and every work it lists, contact and the legal
+ * notice by theirs, every page by the site settings its header carries.
+ * The day, as most crawlers read it.
+ */
+export function pageLastmod(loc, content) {
+  const { projects, artworks, worldPages, settings, contact, legal, workUpdates } = content;
+  const segments = new URL(loc).pathname.split('/').filter(Boolean);
+  const locale = segments[0] === 'en' ? 'en' : 'fr';
+  const [section, slug] = locale === 'en' ? segments.slice(1) : segments;
+  const dates = [settings.updatedAt];
+  for (const [world, works] of [
+    ['dev', projects],
+    ['cgi', artworks],
+  ]) {
+    if (section !== SECTIONS[world][locale]) continue;
+    if (slug) {
+      const work = works.find((candidate) => candidate.slug[locale] === slug);
+      if (work) dates.push(workUpdates[work.id]);
+    } else {
+      dates.push(worldPages[world].updatedAt, ...works.map((work) => workUpdates[work.id]));
+    }
+  }
+  if (section === SECTIONS.contact[locale]) dates.push(contact.updatedAt);
+  if (section === SECTIONS.legal[locale]) dates.push(legal.updatedAt);
+  return dates.filter(Boolean).sort().at(-1).slice(0, 10);
+}
+
+/** The sitemap, its entries in address order, each dated by its page. */
+export function sitemapXml(entries) {
   const urls = [...entries]
     .sort((a, b) => a.loc.localeCompare(b.loc))
-    .map(({ loc, alternates }) =>
+    .map(({ loc, lastmod, alternates }) =>
       [
         '  <url>',
         `    <loc>${escape(loc)}</loc>`,

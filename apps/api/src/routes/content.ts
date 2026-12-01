@@ -1,6 +1,7 @@
 import { LOCALES } from '@portfolio/shared-types/localized';
 import {
   type WorkKind,
+  type WorkUpdates,
   artworkRecordSchema,
   projectRecordSchema,
 } from '@portfolio/shared-types/project';
@@ -83,6 +84,16 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
   serveWorks('/api/artworks', 'cgi', (references, document) =>
     resolveArtwork(references, artworkRecordSchema.parse(document)),
   );
+
+  // What the sitemap dates pages by: each visible published work's last change.
+  app.get('/api/updates', async (): Promise<WorkUpdates> => {
+    const rows = app.db
+      .select({ id: works.id, updatedAt: works.updatedAt })
+      .from(works)
+      .where(and(eq(works.status, 'published'), eq(works.visible, true)))
+      .all();
+    return { works: Object.fromEntries(rows.map((row) => [row.id, row.updatedAt])) };
+  });
 
   // The pages' content: each world's top, the site settings, the contact page.
   app.get('/api/pages', async () => {
