@@ -18,6 +18,7 @@
     "db:seed": "node src/scripts/seed-content.ts",
     "admin:setup": "node src/scripts/admin-setup.ts",
     "media:seed": "node src/scripts/seed-media.ts",
+    "media:mock": "node --env-file-if-exists=../../.env src/scripts/mock-media.ts",
     "media:derive": "node src/scripts/derive-media.ts",
     "media:public": "node src/scripts/derive-public-images.ts",
     "media:prune": "node src/scripts/prune-media.ts"
