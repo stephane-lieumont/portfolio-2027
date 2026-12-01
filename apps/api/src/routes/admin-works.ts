@@ -31,6 +31,7 @@ import { z } from 'zod';
 
 import { loadReferences } from '../db/load-references.ts';
 import { listAdminMedia } from '../db/media/admin-media.ts';
+import { pruneMedia } from '../db/media/prune-media.ts';
 import { type UploadMove, altIssues, copyUploads } from '../db/media/publish-uploads.ts';
 import { pageIssues, pagesPreview, publishPage, publishedPage } from '../db/pages/pages.ts';
 import {
@@ -543,11 +544,16 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         publishedPages.push(key);
       }
     });
-    // What moved leaves `pending/`; a copy whose work stayed a draft goes.
+    // What moved leaves `pending/`; a copy whose work stayed a draft goes;
+    // and every image nothing uses any more, its row and its files.
     const left = [...moves.values()].flat().filter((move) => !moved.includes(move));
     await app.storage
-      .remove([...moved.flatMap((move) => move.from), ...left.flatMap((move) => move.copies)])
-      .catch((error: unknown) => app.log.warn({ error }, 'publish: pending uploads left behind'));
+      .remove([
+        ...moved.flatMap((move) => move.from),
+        ...left.flatMap((move) => move.copies),
+        ...pruneMedia(app.db, Date.now()),
+      ])
+      .catch((error: unknown) => app.log.warn({ error }, 'publish: files left behind'));
     return { published, blocked, publishedPages, blockedPages };
   });
 }

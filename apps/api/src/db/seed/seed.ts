@@ -31,6 +31,12 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
   let total = 0;
 
   db.transaction((tx) => {
+    // From its first publication the back office owns the works: rewriting one
+    // would undo an edit, inserting one would bring back a deleted work.
+    const ownedByTheBackOffice = tx.select().from(workVersions).limit(1).get() !== undefined;
+
+    // It owns their images too: their text alternative changes in place, and
+    // an image it no longer uses is deleted. The seed only adds missing rows.
     for (const { id, ...asset } of content.media) {
       const fields = {
         ...asset,
@@ -44,17 +50,19 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .onConflictDoUpdate({
           target: mediaAssets.id,
           set: { ...fields, updatedAt: stamp },
-          setWhere: differs([
-            'purpose',
-            'storage',
-            'key',
-            'content_type',
-            'width',
-            'height',
-            'alt',
-            'average_color',
-            'variants',
-          ]),
+          setWhere: ownedByTheBackOffice
+            ? sql`false`
+            : differs([
+                'purpose',
+                'storage',
+                'key',
+                'content_type',
+                'width',
+                'height',
+                'alt',
+                'average_color',
+                'variants',
+              ]),
         })
         .run().changes;
     }
@@ -87,9 +95,6 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .run().changes;
     }
 
-    // From its first publication the back office owns the works: rewriting one
-    // would undo an edit, inserting one would bring back a deleted work.
-    const ownedByTheBackOffice = tx.select().from(workVersions).limit(1).get() !== undefined;
     const records = ownedByTheBackOffice
       ? []
       : [

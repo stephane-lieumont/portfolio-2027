@@ -11,10 +11,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import sharp from 'sharp';
+import { eq } from 'drizzle-orm';
 
 import { loadConfig } from '../config.ts';
 import { type OpenDatabase, openDatabase } from '../db/open-database.ts';
 import { ARTWORKS, PROJECTS } from '../db/seed/content.ts';
+import { mediaAssets } from '../db/schema.ts';
 import { MEDIA } from '../db/seed/media.ts';
 import { seedContent } from '../db/seed/seed.ts';
 import { STACK } from '../db/seed/stack.ts';
@@ -286,6 +288,87 @@ describe('publishing a work with new images', () => {
     assert.match(published.presentation?.key ?? '', /^projects\/[a-z0-9-]+-presentation-/);
     // The original stays private, to crop the published cover again.
     assert.ok([...storage.objects.keys()].some((key) => key.startsWith('originals/')));
+  });
+});
+
+describe('publishing', () => {
+  const age = (id: string) =>
+    database.db
+      .update(mediaAssets)
+      .set({ createdAt: '2026-01-01T00:00:00.000Z' })
+      .where(eq(mediaAssets.id, id))
+      .run();
+  const rowOf = (id: string) =>
+    database.db.select().from(mediaAssets).where(eq(mediaAssets.id, id)).get();
+
+  it('deletes the images nothing uses any more, rows and files, and keeps the rest', async () => {
+    const replaced = MEDIA.find((media) => media.id === KASA.cover)!;
+    storage.objects.set(replaced.key, { body: photo, contentType: 'image/jpeg' });
+    const cover = (await upload('purpose=cover&crop=0,0,0.8,1', photo)).json<AdminMedia>();
+    await named(cover);
+    const recropped = (
+      await as({
+        method: 'POST',
+        url: `/api/admin/media/${cover.id}/crop`,
+        payload: { crop: { x: 0, y: 0, width: 0.5, height: 0.6 } },
+      })
+    ).json<AdminMedia>();
+    const abandoned = (await upload('purpose=render', photo)).json<AdminMedia>();
+    const fresh = (await upload('purpose=render', photo)).json<AdminMedia>();
+    for (const id of [cover.id, abandoned.id]) age(id);
+    await as({
+      method: 'PUT',
+      url: `/api/admin/works/dev/${KASA.id}/draft`,
+      payload: {
+        revision: 0,
+        visible: true,
+        deleted: false,
+        document: { ...KASA, cover: recropped.id },
+      },
+    });
+
+    await as({ method: 'POST', url: '/api/admin/publish' });
+    // The cover replaced, the first crop and the abandoned upload go…
+    for (const id of [replaced.id, cover.id, abandoned.id]) assert.equal(rowOf(id), undefined);
+    assert.equal(storage.objects.has(replaced.key), false);
+    assert.ok([...storage.objects.keys()].every((key) => !key.includes(abandoned.id)));
+    // …the new cover keeps the original it was cropped from, a fresh upload
+    // waits for its draft, and the presentation, still used, stays.
+    assert.ok(rowOf(recropped.id));
+    const original = rowOf(recropped.id)!.originalKey!;
+    assert.ok(storage.objects.has(original));
+    assert.ok(rowOf(fresh.id));
+    assert.ok(rowOf(KASA.presentation!));
+    // The site's own files are never the API's to delete.
+    assert.ok(
+      database.db
+        .select()
+        .from(mediaAssets)
+        .all()
+        .some((row) => row.storage === 'site'),
+    );
+  });
+
+  it('keeps an image’s text alternative through a later seed', async () => {
+    await as({
+      method: 'PATCH',
+      url: `/api/admin/media/${KASA.cover}`,
+      payload: { alt: { fr: 'Réécrit', en: 'Rewritten' } },
+    });
+    await as({
+      method: 'PUT',
+      url: `/api/admin/works/dev/${KASA.id}/draft`,
+      payload: { revision: 0, visible: true, deleted: false, document: KASA },
+    });
+    await as({ method: 'POST', url: '/api/admin/publish' });
+    seedContent(database.db, {
+      media: MEDIA,
+      tools: TOOLS,
+      stack: STACK,
+      projects: PROJECTS,
+      artworks: ARTWORKS,
+    });
+    assert.equal(rowOf(KASA.cover!)?.alt.fr, 'Réécrit');
   });
 });
 

@@ -94,8 +94,13 @@ bucket policy (set by the API on every start) denies to visitors; the admin
 reads it through `/api/admin/media/pending/…`. Publishing moves a work's
 pending images to public keys (`projects/<slug>-<id8>.jpg`…) and asks for every
 image's text alternative in both languages, which changes in place like a
-tool's name. **Not yet**: the media library (replaced images stay as unused
-rows and files, the pending ones of abandoned drafts too), the limits table
+tool's name. Each publication then deletes every bucket image nothing uses any more (no
+work, page, draft or tool names it: replaced, removed, or a dropped draft's
+upload older than an hour), rows and files, its original once no crop of it
+is left; versions do not keep an image alive, and the site's own files are
+never touched. The seed no longer rewrites an image's row once the back
+office owns the works (an alt edited in place would be undone on deploy).
+**Not yet**: a media library to browse and reuse images, the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
 previewing a project page or an unpublished work's page, and the rebuild on
 publish (#56): until then a publication changes the database, and the
