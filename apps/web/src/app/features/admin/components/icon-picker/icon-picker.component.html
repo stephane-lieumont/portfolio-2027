@@ -68,7 +68,22 @@
     }
   </div>
 
-  <p class="picker__help">
-    Simple Icons (CC0) et les marques du site. Une icône s’affiche dans la couleur du site.
-  </p>
+  <div class="picker__foot">
+    <p class="picker__help">
+      Simple Icons (CC0) et les marques du site. Une icône s’affiche dans la couleur du site.
+    </p>
+    <label class="btn-admin picker__import">
+      {{ importing() ? 'Envoi…' : 'Importer un SVG' }}
+      <input
+        type="file"
+        class="picker__file"
+        accept="image/svg+xml"
+        [disabled]="importing()"
+        (change)="importSvg($event)"
+      />
+    </label>
+  </div>
+  @if (importFailure(); as failure) {
+    <p class="picker__failure" role="alert">{{ failure }}</p>
+  }
 </dialog>

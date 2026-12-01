@@ -11,10 +11,14 @@ import { InjectionToken, inject } from '@angular/core';
  */
 export const MEDIA_BASE_URL = new InjectionToken<string>('MEDIA_BASE_URL');
 
-/** Joins a bucket key onto the configured base, tolerating a trailing slash. */
+/**
+ * Joins a bucket key onto the configured base, tolerating a trailing slash.
+ * A draft's upload is private (spec 04 §3c): the admin, the only one shown
+ * it, reads it through the API.
+ */
 export function mediaUrl(): (key: string) => string {
   const base = inject(MEDIA_BASE_URL).replace(/\/$/, '');
-  return (key) => `${base}/${key}`;
+  return (key) => (key.startsWith('pending/') ? `/api/admin/media/${key}` : `${base}/${key}`);
 }
 
 /**

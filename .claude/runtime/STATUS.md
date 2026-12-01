@@ -79,9 +79,23 @@ slug or name offered instead); the Stack's icon button opens the catalog
 (190 marks, `shared-types/icon-catalog.ts`, files in `public/logos/`, families,
 search, « Par défaut » = Lucide box). Tools change in place, not as drafts
 (`/api/admin/tools`, POST/PATCH/usage); the seed only adds missing tools. A
-tool with no mark shows the box on the public site too. **Not yet**: « Importer
-un SVG » (needs the upload pipeline: sanitizing, bucket, `pending/`, with the
-images step), images and cropping (#55), the limits table
+tool with no mark shows the box on the public site too; « Importer un SVG » in
+the catalog stores a sanitized mark under `marks/` (public at once, as tools
+change in place). **Images** (#55): the « Images » tab offers a project the
+choice between a client logo (SVG sanitized with DOMPurify, or PNG) and a
+cover cropped to 4:3 in the built-in cropper (drag, arrows, zoom; « Recadrer »
+starts again from the original, kept private under `originals/`) with a
+presentation visual and its 2:1 and 3:2 previews and an optional caption; a 3D
+piece has its render with a focal point (click or arrows) and its 4:3 and 2:1
+previews. `POST /api/admin/media` takes the file as the body, reads its real
+type from its bytes, caps it (15 MB, 40 MP, SVG 100 KB), re-encodes it (no
+metadata), derives the WebP variants and lands it under `pending/`, which the
+bucket policy (set by the API on every start) denies to visitors; the admin
+reads it through `/api/admin/media/pending/…`. Publishing moves a work's
+pending images to public keys (`projects/<slug>-<id8>.jpg`…) and asks for every
+image's text alternative in both languages, which changes in place like a
+tool's name. **Not yet**: the media library (replaced images stay as unused
+rows and files, the pending ones of abandoned drafts too), the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
 previewing a project page or an unpublished work's page, and the rebuild on
 publish (#56): until then a publication changes the database, and the

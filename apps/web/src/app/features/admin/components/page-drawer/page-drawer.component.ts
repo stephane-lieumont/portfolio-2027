@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { PageVersion } from '@portfolio/shared-types/admin';
+import type { PageVersion, ToolInput } from '@portfolio/shared-types/admin';
 
 import { DEFAULT_TOOL_MARK, toolView } from '@core/data/tool-marks/tool-marks';
 import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
@@ -252,7 +252,7 @@ export class PageDrawerComponent {
   }
 
   /** A tool's icon changes in the tool itself (spec 04 §3c): every page showing it follows. */
-  protected async pickIcon(toolId: string, icon: string | null): Promise<void> {
+  protected async pickIcon(toolId: string, icon: ToolInput['icon']): Promise<void> {
     this.iconFailure.set((await this.store.changeTool(toolId, { icon })) !== 'saved');
   }
 

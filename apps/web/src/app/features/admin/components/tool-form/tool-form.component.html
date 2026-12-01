@@ -73,7 +73,8 @@
   <app-icon-picker
     [name]="label().fr || name()"
     [current]="icon()"
-    (chosen)="icon.set($event)"
+    (chosen)="chooseIcon($event)"
+    (imported)="mark.set($event)"
     (closed)="picking.set(false)"
   />
 }

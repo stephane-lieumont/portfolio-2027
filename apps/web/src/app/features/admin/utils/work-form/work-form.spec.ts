@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeIssue, documentOf, formOf, issuesAt, missingLanguage, slugify } from './work-form';
+import {
+  describeIssue,
+  documentOf,
+  formOf,
+  issueField,
+  issuesAt,
+  missingLanguage,
+  slugify,
+} from './work-form';
 
 const PROJECT = {
   id: 'p1',
@@ -63,6 +71,33 @@ describe('formOf and documentOf', () => {
     expect(documentOf(form)).toEqual(piece);
   });
 
+  it('save the chosen visual only, and keep the other slots for a change of mind', () => {
+    const form = formOf('dev', 'p1', PROJECT);
+    expect(form.visual).toBe('logo');
+    const shown = {
+      ...form,
+      visual: 'cover' as const,
+      images: { ...form.images, cover: 'cover-id', presentation: 'shot-id' },
+      caption: { fr: 'Le produit', en: 'The product' },
+    };
+    const document = documentOf(shown);
+    expect(document).not.toHaveProperty('logo');
+    expect(document).toMatchObject({
+      cover: 'cover-id',
+      presentation: 'shot-id',
+      presentationCaption: { fr: 'Le produit', en: 'The product' },
+    });
+    expect(documentOf({ ...shown, visual: 'logo' })).not.toHaveProperty('cover');
+    expect(documentOf({ ...shown, visual: 'logo' })['logo']).toBe('logo-id');
+  });
+
+  it('read a piece with no focal point as centred, and leave it out', () => {
+    const form = formOf('cgi', 'a1', { id: 'a1', focal: { x: 'left' } });
+    expect(form.focal).toBeNull();
+    expect(documentOf(form)).not.toHaveProperty('focal');
+    expect(documentOf(form)).not.toHaveProperty('image');
+  });
+
   it('start a new work from its id alone', () => {
     const form = formOf('dev', 'new', { id: 'new' });
     expect(form.texts['title']).toEqual({ fr: '', en: '' });
@@ -105,7 +140,20 @@ describe('describeIssue', () => {
         code: 'custom',
         message: 'expected either a logo or a presentation visual',
       }).message,
-    ).toMatch(/logo ou un visuel/);
+    ).toMatch(/logo client, ou une couverture/);
+    expect(
+      describeIssue({
+        path: [],
+        code: 'custom',
+        message: 'a cover goes with a presentation visual',
+      }).field,
+    ).toBe('Visuel du projet');
+    expect(
+      describeIssue({ path: ['cover', 'alt', 'en'], code: 'missing-alt', message: '' }),
+    ).toEqual({
+      field: 'Couverture (EN)',
+      message: 'Texte alternatif à écrire : ce que montre l’image.',
+    });
     expect(describeIssue({ path: ['slug'], code: 'slug-taken', message: 'x' }).message).toMatch(
       /déjà cette adresse/,
     );
@@ -115,6 +163,18 @@ describe('describeIssue', () => {
     expect(
       describeIssue({ path: ['websiteUrl'], code: 'invalid_format', message: '' }).message,
     ).toBe('Format invalide.');
+  });
+});
+
+describe('issueField', () => {
+  it('reads the field from the path, the visual rule from its message', () => {
+    expect(issueField({ path: ['logo', 'alt', 'fr'], code: 'missing-alt', message: '' })).toBe(
+      'logo',
+    );
+    expect(
+      issueField({ path: [], code: 'custom', message: 'a caption needs a presentation visual' }),
+    ).toBe('visual');
+    expect(issueField({ path: [], code: 'reference', message: 'no tool x' })).toBe('');
   });
 });
 

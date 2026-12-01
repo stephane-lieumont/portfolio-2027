@@ -536,6 +536,7 @@
     [name]="target.name"
     [current]="target.icon"
     (chosen)="pickIcon(target.toolId, $event)"
+    (imported)="pickIcon(target.toolId, { asset: $event.id })"
     (closed)="picking.set(null)"
   />
 }

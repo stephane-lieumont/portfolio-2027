@@ -4,6 +4,7 @@ import {
   type ElementRef,
   afterNextRender,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -12,6 +13,11 @@ import {
 import { ICON_FAMILIES, type IconFamily } from '@portfolio/shared-types/icon-catalog';
 
 import { DEFAULT_TOOL_MARK } from '@core/data/tool-marks/tool-marks';
+import {
+  AdminContentStore,
+  type ImportedMark,
+  type UploadFailure,
+} from '@features/admin/stores/admin-content/admin-content.store';
 import { searchIcons } from '@features/admin/utils/icon-match/icon-match';
 
 const FAMILY_NAMES: Readonly<Record<IconFamily, string>> = {
@@ -24,9 +30,21 @@ const FAMILY_NAMES: Readonly<Record<IconFamily, string>> = {
   '3d': '3D',
 };
 
+const IMPORT_FAILURES: Readonly<Record<UploadFailure, string>> = {
+  'unsupported-type': 'Ce fichier n’est pas un SVG.',
+  'too-large': 'SVG trop lourd : 100 Ko au plus.',
+  'too-many-pixels': 'SVG trop lourd : 100 Ko au plus.',
+  'unsafe-svg': 'Ce SVG va chercher des ressources ailleurs : réexporte-le sans liens externes.',
+  'svg-without-size': 'Ce SVG n’a pas de dimensions (viewBox) : réexporte-le.',
+  'crop-required': 'Ce fichier n’est pas un SVG.',
+  'signed-out': 'Session expirée : reconnecte-toi.',
+  offline: 'Envoi impossible : vérifie la connexion.',
+};
+
 /**
  * A tool's icon, picked from the catalog (spec 04 §3b): searched by name or
- * alias, filtered by family, or the default mark. Choosing closes it.
+ * alias, filtered by family, or the default mark; or an SVG of one's own,
+ * sanitized by the API. Choosing closes it.
  */
 @Component({
   selector: 'app-icon-picker',
@@ -40,7 +58,12 @@ export class IconPickerComponent {
   /** The catalog slug it shows now, null for the default mark. */
   readonly current = input.required<string | null>();
   readonly chosen = output<string | null>();
+  readonly imported = output<ImportedMark>();
   readonly closed = output<void>();
+
+  private readonly store = inject(AdminContentStore);
+  protected readonly importing = signal(false);
+  protected readonly importFailure = signal<string | null>(null);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
@@ -73,6 +96,23 @@ export class IconPickerComponent {
 
   protected choose(slug: string | null): void {
     this.chosen.emit(slug);
+    this.close();
+  }
+
+  protected async importSvg(event: Event): Promise<void> {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    this.importFailure.set(null);
+    this.importing.set(true);
+    const result = await this.store.importMark(file);
+    this.importing.set(false);
+    if ('failure' in result) {
+      this.importFailure.set(IMPORT_FAILURES[result.failure]);
+      return;
+    }
+    this.imported.emit(result.done);
     this.close();
   }
 

@@ -2,7 +2,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type {
   AdminContent,
+  AdminMedia,
   AdminPage,
+  Crop,
+  MediaChange,
   AdminWork,
   PageKey,
   PageVersion,
@@ -12,11 +15,13 @@ import type {
   ToolDuplicate,
   ToolInput,
   ToolUsage,
+  UploadPurpose,
+  UploadRefusal,
   WorkDraftInput,
   WorkVersion,
 } from '@portfolio/shared-types/admin';
-import type { Artwork, Project, Tool, WorkKind } from '@portfolio/shared-types';
-import { firstValueFrom } from 'rxjs';
+import type { Artwork, Project, Tool, ToolIcon, WorkKind } from '@portfolio/shared-types';
+import { type Observable, firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '@core/config/api.config';
 import { AdminSessionService } from '@core/services/admin-session/admin-session.service';
@@ -25,6 +30,14 @@ import { PUBLISHED_CONTENT, type SiteContent } from '@core/stores/content/conten
 /** A new tool: made, or the one that already had that name, or why neither. */
 export type ToolCreation =
   { readonly tool: Tool; readonly existed: boolean } | { readonly failure: SaveState };
+
+/** Why a file did not go up: the API's refusal, or the line or the session. */
+export type UploadFailure = UploadRefusal | 'offline' | 'signed-out';
+
+export type Uploaded<T> = { readonly done: T } | { readonly failure: UploadFailure };
+
+/** An imported SVG mark, ready for a tool to take. */
+export type ImportedMark = ToolIcon & { readonly id: string };
 
 /** Where a work's autosave stands, as its status line says it. */
 export type SaveState = 'saved' | 'saving' | 'conflict' | 'signed-out' | 'offline' | 'refused';
@@ -44,6 +57,7 @@ export class AdminContentStore {
 
   readonly works = signal<readonly AdminWork[]>([]);
   readonly tools = signal<AdminContent['tools']>([]);
+  readonly media = signal<readonly AdminMedia[]>([]);
   readonly pages = signal<readonly AdminPage[]>([]);
   private readonly pagesPreview = signal<PagesPreview | null>(null);
   private readonly pagesLive = signal<PagesPreview | null>(null);
@@ -98,6 +112,7 @@ export class AdminContentStore {
       );
       this.works.set(content.works);
       this.tools.set(content.tools);
+      this.media.set(content.media);
       this.pages.set(content.pages);
       this.pagesPreview.set(content.preview);
       this.pagesLive.set(content.live);
@@ -172,6 +187,60 @@ export class AdminContentStore {
       return 'saved';
     } catch (error) {
       return failureOf(error);
+    }
+  }
+
+  /**
+   * A file into a work's slot (spec 04 §3c): private under `pending/` until
+   * the work is published. A cover goes with its crop.
+   */
+  async upload(purpose: UploadPurpose, file: Blob, crop?: Crop): Promise<Uploaded<AdminMedia>> {
+    const query = `purpose=${purpose}${crop ? `&crop=${crop.x},${crop.y},${crop.width},${crop.height}` : ''}`;
+    return this.added(
+      this.http.post<AdminMedia>(`${this.api}/admin/media?${query}`, file, this.sending(file)),
+    );
+  }
+
+  /** « Recadrer »: a new cover from the kept original; the published one stays until publication. */
+  recrop(id: string, crop: Crop): Promise<Uploaded<AdminMedia>> {
+    return this.added(
+      this.http.post<AdminMedia>(`${this.api}/admin/media/${id}/crop`, { crop }, this.writing()),
+    );
+  }
+
+  /** An image's text alternative, changed in place as it is typed. */
+  async changeMedia(id: string, change: MediaChange): Promise<SaveState> {
+    try {
+      const media = await firstValueFrom(
+        this.http.patch<AdminMedia>(`${this.api}/admin/media/${id}`, change, this.writing()),
+      );
+      this.media.update((all) => all.map((candidate) => (candidate.id === id ? media : candidate)));
+      return 'saved';
+    } catch (error) {
+      return failureOf(error);
+    }
+  }
+
+  /** « Importer un SVG »: a sanitized mark, public at once, for a tool to take. */
+  async importMark(file: Blob): Promise<Uploaded<ImportedMark>> {
+    try {
+      return {
+        done: await firstValueFrom(
+          this.http.post<ImportedMark>(`${this.api}/admin/marks`, file, this.sending(file)),
+        ),
+      };
+    } catch (error) {
+      return { failure: uploadFailureOf(error) };
+    }
+  }
+
+  private async added(request: Observable<AdminMedia>): Promise<Uploaded<AdminMedia>> {
+    try {
+      const media = await firstValueFrom(request);
+      this.media.update((all) => [...all, media]);
+      return { done: media };
+    } catch (error) {
+      return { failure: uploadFailureOf(error) };
     }
   }
 
@@ -291,6 +360,37 @@ export class AdminContentStore {
   private writing() {
     return { headers: { 'X-CSRF-Token': this.session.csrfToken() ?? '' } };
   }
+
+  /** A file as the request's body, typed as the browser read it: the API checks its bytes. */
+  private sending(file: Blob) {
+    return {
+      headers: {
+        'X-CSRF-Token': this.session.csrfToken() ?? '',
+        'Content-Type': file.type || 'application/octet-stream',
+      },
+    };
+  }
+}
+
+const REFUSALS: readonly UploadRefusal[] = [
+  'unsupported-type',
+  'too-large',
+  'too-many-pixels',
+  'unsafe-svg',
+  'svg-without-size',
+  'crop-required',
+];
+
+const isRefusal = (value: unknown): value is UploadRefusal =>
+  REFUSALS.some((refusal) => refusal === value);
+
+function uploadFailureOf(error: unknown): UploadFailure {
+  if (!(error instanceof HttpErrorResponse) || error.status === 0) return 'offline';
+  if (error.status === 401 || error.status === 403) return 'signed-out';
+  if (error.status === 413) return 'too-large';
+  const body: unknown = error.error;
+  const refusal = typeof body === 'object' && body !== null ? Reflect.get(body, 'error') : null;
+  return isRefusal(refusal) ? refusal : 'unsupported-type';
 }
 
 function failureOf(error: unknown): SaveState {

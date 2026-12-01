@@ -213,6 +213,87 @@
           />
         </section>
       }
+      @case ('images') {
+        <section class="panel" role="tabpanel" id="panel-images" aria-labelledby="tab-images">
+          @if (isProject()) {
+            <fieldset class="choice">
+              <legend class="field__label">Visuel du projet</legend>
+              <label class="choice__item">
+                <input
+                  type="radio"
+                  name="w-visual"
+                  [checked]="form().visual === 'logo'"
+                  (change)="setVisual('logo')"
+                />
+                <span
+                  >Logo client
+                  <small>Une référence client : son logo, sans capture de son produit.</small></span
+                >
+              </label>
+              <label class="choice__item">
+                <input
+                  type="radio"
+                  name="w-visual"
+                  [checked]="form().visual === 'cover'"
+                  (change)="setVisual('cover')"
+                />
+                <span
+                  >Couverture et visuel de présentation
+                  <small
+                    >Un projet montré : la carte en 4:3, la page avec le produit mis en
+                    scène.</small
+                  ></span
+                >
+              </label>
+            </fieldset>
+            @for (message of visualIssues(); track $index) {
+              <p class="choice__issue">{{ message }}</p>
+            }
+            @if (form().visual === 'logo') {
+              <app-image-slot
+                slot="logo"
+                [mediaId]="form().images.logo"
+                [issues]="issuesAt(issues(), 'logo')"
+                (changed)="setImage('logo', $event)"
+                (altSaved)="recheck()"
+              />
+            } @else {
+              <app-image-slot
+                slot="cover"
+                [mediaId]="form().images.cover"
+                [issues]="issuesAt(issues(), 'cover')"
+                (changed)="setImage('cover', $event)"
+                (altSaved)="recheck()"
+              />
+              <app-image-slot
+                slot="presentation"
+                [mediaId]="form().images.presentation"
+                [issues]="issuesAt(issues(), 'presentation')"
+                (changed)="setImage('presentation', $event)"
+                (altSaved)="recheck()"
+              />
+              <app-bilingual-field
+                label="Légende du visuel"
+                [optional]="true"
+                [max]="captionMax"
+                [value]="form().caption"
+                [issues]="issuesAt(issues(), 'presentationCaption')"
+                (changed)="setCaption($event)"
+              />
+            }
+          } @else {
+            <app-image-slot
+              slot="image"
+              [mediaId]="form().images.image"
+              [focal]="form().focal"
+              [issues]="issuesAt(issues(), 'image')"
+              (changed)="setImage('image', $event)"
+              (focalChanged)="setFocal($event)"
+              (altSaved)="recheck()"
+            />
+          }
+        </section>
+      }
       @case ('liens') {
         <section class="panel" role="tabpanel" id="panel-liens" aria-labelledby="tab-liens">
           @for (link of links; track link.key) {
@@ -254,7 +335,7 @@
                   <button
                     type="button"
                     class="btn-admin btn-admin--quiet"
-                    (click)="fix(item.issue.path)"
+                    (click)="fix(item.issue)"
                   >
                     Corriger
                   </button>

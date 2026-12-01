@@ -1,9 +1,12 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AdminContentStore } from '@features/admin/stores/admin-content/admin-content.store';
 import { IconPickerComponent } from './icon-picker.component';
+
+const importMark = vi.fn();
 
 let fixture: ComponentFixture<IconPickerComponent>;
 let host: HTMLElement;
@@ -25,7 +28,12 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
     this.removeAttribute('open');
   };
-  TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+  TestBed.configureTestingModule({
+    providers: [
+      provideZonelessChangeDetection(),
+      { provide: AdminContentStore, useValue: { importMark } },
+    ],
+  });
   fixture = TestBed.createComponent(IconPickerComponent);
   fixture.componentRef.setInput('name', 'React Native / Expo');
   fixture.componentRef.setInput('current', 'react');
@@ -82,5 +90,30 @@ describe('IconPickerComponent', () => {
   it('has no accessibility violation', async () => {
     const results = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(results.violations).toEqual([]);
+  });
+
+  it('imports an SVG of one’s own, or says why not', async () => {
+    const imported: unknown[] = [];
+    fixture.componentInstance.imported.subscribe((mark) => imported.push(mark));
+    const input = host.querySelector<HTMLInputElement>('.picker__file')!;
+    const send = () => {
+      Object.defineProperty(input, 'files', {
+        value: [new File(['<svg/>'], 'm.svg', { type: 'image/svg+xml' })],
+        configurable: true,
+      });
+      input.dispatchEvent(new Event('change'));
+    };
+    importMark.mockResolvedValueOnce({ failure: 'svg-without-size' });
+    send();
+    await settle();
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('viewBox');
+    expect(closed).toBe(0);
+
+    const mark = { id: 'm', src: '/medias/marks/m.svg', width: 24, height: 24 };
+    importMark.mockResolvedValueOnce({ done: mark });
+    send();
+    await settle();
+    expect(imported).toEqual([mark]);
+    expect(closed).toBe(1);
   });
 });

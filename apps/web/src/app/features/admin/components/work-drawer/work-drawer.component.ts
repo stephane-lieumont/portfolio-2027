@@ -12,11 +12,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { AdminWork, WorkVersion } from '@portfolio/shared-types/admin';
+import type { AdminWork, WorkIssue, WorkVersion } from '@portfolio/shared-types/admin';
 
 import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
 
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
+import { ImageSlotComponent } from '@features/admin/components/image-slot/image-slot.component';
 import { ToolChipsComponent } from '@features/admin/components/tool-chips/tool-chips.component';
 import {
   type Reorder,
@@ -29,6 +30,10 @@ import {
 } from '@features/admin/stores/admin-content/admin-content.store';
 import {
   ARTWORK_TEXTS,
+  CAPTION_MAX,
+  type FocalPoint,
+  IMAGE_FIELDS,
+  type ImageSlot,
   LINKS,
   type LinkKey,
   MISSION_STEPS_MAX,
@@ -39,12 +44,14 @@ import {
   describeIssue,
   documentOf,
   formOf,
+  issueField,
   issuesAt,
   missingLanguage,
   slugify,
 } from '@features/admin/utils/work-form/work-form';
 
-export type DrawerTab = 'essentiel' | 'textes' | 'technos' | 'liens' | 'verifier' | 'historique';
+export type DrawerTab =
+  'essentiel' | 'textes' | 'technos' | 'images' | 'liens' | 'verifier' | 'historique';
 
 /** Autosave waits for a pause in the typing. */
 const SAVE_DELAY_MS = 700;
@@ -70,9 +77,9 @@ function documentFor(work: AdminWork): Readonly<Record<string, unknown>> {
  */
 @Component({
   selector: 'app-work-drawer',
-  imports: [BilingualFieldComponent, ToolChipsComponent, SortableDirective],
+  imports: [BilingualFieldComponent, ImageSlotComponent, ToolChipsComponent, SortableDirective],
   templateUrl: './work-drawer.component.html',
-  styleUrl: './work-drawer.component.scss',
+  styleUrls: ['./work-drawer.component.scss', './work-drawer-images.component.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -96,6 +103,10 @@ export class WorkDrawerComponent {
     startedAt: '',
     releasedAt: '',
     featured: false,
+    images: { cover: '', presentation: '', logo: '', image: '' },
+    visual: 'cover',
+    caption: { fr: '', en: '' },
+    focal: null,
     kept: {},
   });
   protected readonly visible = signal(true);
@@ -139,10 +150,15 @@ export class WorkDrawerComponent {
     const title = this.form().texts['title'];
     return title?.fr || title?.en || (this.isProject() ? 'Nouveau projet' : 'Nouvelle œuvre');
   });
+  protected readonly visualIssues = computed(() =>
+    this.issues()
+      .filter((issue) => issueField(issue) === 'visual')
+      .map((issue) => describeIssue(issue).message),
+  );
   protected readonly tabs = computed(() => {
     const issues = this.issues();
     const count = (keys: readonly string[]) =>
-      issues.filter((issue) => keys.includes(String(issue.path[0] ?? ''))).length;
+      issues.filter((issue) => keys.includes(issueField(issue))).length;
     const all: { id: DrawerTab; label: string; issues: number }[] = [
       {
         id: 'essentiel',
@@ -159,14 +175,19 @@ export class WorkDrawerComponent {
         label: this.isProject() ? 'Technos' : 'Logiciels',
         issues: count(['technologies', 'software']),
       },
+      { id: 'images', label: 'Images', issues: count(IMAGE_FIELDS) },
       { id: 'liens', label: 'Liens', issues: count(LINKS.map((link) => link.key)) },
       { id: 'verifier', label: 'Vérifier', issues: issues.length },
       { id: 'historique', label: 'Historique', issues: 0 },
     ];
-    return this.isProject() ? all : all.filter((tab) => tab.id !== 'textes' && tab.id !== 'liens');
+    if (this.isProject()) return all;
+    // A piece's render comes before its software, as in the prototype.
+    const [essentiel, , technos, images, , ...rest] = all;
+    return [essentiel, images, technos, ...rest].filter((tab) => tab !== undefined);
   });
 
   protected readonly links = LINKS;
+  protected readonly captionMax = CAPTION_MAX;
   protected readonly stepMax = MISSION_STEP_MAX;
   protected readonly stepsMax = MISSION_STEPS_MAX;
   protected readonly issuesAt = issuesAt;
@@ -274,6 +295,27 @@ export class WorkDrawerComponent {
     this.change((form) => ({ ...form, featured }));
   }
 
+  protected setImage(slot: ImageSlot, id: string): void {
+    this.change((form) => ({ ...form, images: { ...form.images, [slot]: id } }));
+  }
+
+  protected setVisual(visual: 'logo' | 'cover'): void {
+    this.change((form) => ({ ...form, visual }));
+  }
+
+  protected setCaption(caption: Pair): void {
+    this.change((form) => ({ ...form, caption }));
+  }
+
+  protected setFocal(focal: FocalPoint): void {
+    this.change((form) => ({ ...form, focal }));
+  }
+
+  /** A text alternative changed on its image: saving the draft again brings its checks up to date. */
+  protected recheck(): void {
+    this.schedule();
+  }
+
   protected setVisible(event: Event): void {
     if (!(event.target instanceof HTMLInputElement)) return;
     this.visible.set(event.target.checked);
@@ -281,16 +323,18 @@ export class WorkDrawerComponent {
   }
 
   /** « Compléter » from « Vérifier »: the tab that holds the field, focused. */
-  protected fix(path: readonly PropertyKey[]): void {
-    const key = String(path[0] ?? '');
+  protected fix(issue: WorkIssue): void {
+    const key = issueField(issue);
     const tab = this.tabs().find((candidate) =>
       candidate.id === 'textes'
         ? ['summary', 'context', 'role', 'mission', 'missionSteps'].includes(key)
         : candidate.id === 'technos'
           ? ['technologies', 'software'].includes(key)
-          : candidate.id === 'liens'
-            ? LINKS.some((link) => link.key === key)
-            : false,
+          : candidate.id === 'images'
+            ? IMAGE_FIELDS.includes(key)
+            : candidate.id === 'liens'
+              ? LINKS.some((link) => link.key === key)
+              : false,
     );
     this.select(tab?.id ?? 'essentiel');
   }

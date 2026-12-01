@@ -51,9 +51,34 @@ export interface WorkForm {
   /** Empty while the work is still going on, for a project. */
   readonly releasedAt: string;
   readonly featured: boolean;
-  /** What the drawer does not edit yet (images, logo tint…), carried as it is. */
+  /** Each image slot's media id, empty when nothing is in it. */
+  readonly images: Readonly<Record<ImageSlot, string>>;
+  /** A project shows a client's logo, or a cover with a presentation visual (spec 04 §3b). */
+  readonly visual: 'logo' | 'cover';
+  readonly caption: Pair;
+  /** Where the mosaic crops a 3D render around; the centre when null. */
+  readonly focal: FocalPoint | null;
+  /** What the drawer does not edit yet (logo tint…), carried as it is. */
   readonly kept: Readonly<Record<string, unknown>>;
 }
+
+export const IMAGE_SLOTS = ['cover', 'presentation', 'logo', 'image'] as const;
+export type ImageSlot = (typeof IMAGE_SLOTS)[number];
+
+export interface FocalPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const CAPTION_MAX = 160;
+
+/** The fields « Images » holds, for its tab's count and « Corriger ». */
+export const IMAGE_FIELDS: readonly string[] = [
+  ...IMAGE_SLOTS,
+  'presentationCaption',
+  'focal',
+  'visual',
+];
 
 export const LINKS = [
   { key: 'websiteUrl', label: 'Site' },
@@ -72,14 +97,34 @@ const EDITED_PROJECT = new Set([
   'series',
   'startedAt',
   'releasedAt',
+  'cover',
+  'presentation',
+  'logo',
+  'presentationCaption',
 ]);
-const EDITED_ARTWORK = new Set(['id', 'slug', 'title', 'software', 'releasedAt', 'featured']);
+const EDITED_ARTWORK = new Set([
+  'id',
+  'slug',
+  'title',
+  'software',
+  'releasedAt',
+  'featured',
+  'image',
+  'focal',
+]);
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 function pair(value: unknown): Pair {
   if (typeof value !== 'object' || value === null) return { fr: '', en: '' };
   return { fr: text(Reflect.get(value, 'fr')), en: text(Reflect.get(value, 'en')) };
+}
+
+function focalOf(value: unknown): FocalPoint | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const x: unknown = Reflect.get(value, 'x');
+  const y: unknown = Reflect.get(value, 'y');
+  return typeof x === 'number' && typeof y === 'number' ? { x, y } : null;
 }
 
 const strings = (value: unknown): string[] =>
@@ -106,6 +151,15 @@ export function formOf(kind: WorkKind, id: string, document: Readonly<Record<str
     startedAt: text(document['startedAt']),
     releasedAt: text(document['releasedAt']),
     featured: document['featured'] === true,
+    images: {
+      cover: text(document['cover']),
+      presentation: text(document['presentation']),
+      logo: text(document['logo']),
+      image: text(document['image']),
+    },
+    visual: document['logo'] ? 'logo' : 'cover',
+    caption: pair(document['presentationCaption']),
+    focal: focalOf(document['focal']),
     kept: Object.fromEntries(Object.entries(document).filter(([key]) => !edited.has(key))),
   };
   return form;
@@ -125,8 +179,20 @@ export function documentOf(form: WorkForm): Record<string, unknown> {
       software: form.tools,
       ...optional('releasedAt', form.releasedAt, form.releasedAt !== ''),
       featured: form.featured,
+      ...optional('image', form.images.image, form.images.image !== ''),
+      ...optional('focal', form.focal, form.focal !== null),
     };
   }
+  // Only the chosen visual is saved: the other slots' images wait in the
+  // form, should the choice come back before the drawer closes.
+  const visuals =
+    form.visual === 'logo'
+      ? optional('logo', form.images.logo, form.images.logo !== '')
+      : {
+          ...optional('cover', form.images.cover, form.images.cover !== ''),
+          ...optional('presentation', form.images.presentation, form.images.presentation !== ''),
+          ...optional('presentationCaption', form.caption, filled(form.caption)),
+        };
   const texts = PROJECT_TEXTS.map((field) => {
     const value = form.texts[field.key] ?? { fr: '', en: '' };
     return optional(field.key, value, !field.optional || filled(value));
@@ -145,6 +211,7 @@ export function documentOf(form: WorkForm): Record<string, unknown> {
     ...optional('series', form.series, form.series !== ''),
     ...optional('startedAt', form.startedAt, form.startedAt !== ''),
     releasedAt: form.releasedAt === '' ? null : form.releasedAt,
+    ...visuals,
   };
 }
 
@@ -183,11 +250,16 @@ const LABELS: Readonly<Record<string, string>> = {
   startedAt: 'Début',
   releasedAt: 'Fin',
   image: 'Rendu',
+  cover: 'Couverture',
+  presentation: 'Visuel de présentation',
+  logo: 'Logo client',
+  presentationCaption: 'Légende du visuel',
+  focal: 'Point focal',
 };
 
 const CUSTOM: Readonly<Record<string, string>> = {
   'expected either a logo or a presentation visual':
-    'Il faut un logo ou un visuel de présentation (l’ajout d’images arrive avec la prochaine étape).',
+    'Il faut un logo client, ou une couverture et un visuel de présentation.',
   'a cover goes with a presentation visual': 'La couverture va avec un visuel de présentation.',
   'a caption needs a presentation visual': 'Une légende demande un visuel de présentation.',
 };
@@ -198,23 +270,42 @@ export function describeIssue(issue: WorkIssue): { field: string; message: strin
   const language = rest.find((part) => part === 'fr' || part === 'en');
   const index = rest.find((part) => /^\d+$/.test(part));
   const field = [
-    key ? (LABELS[key] ?? key) : 'Réalisation',
+    key
+      ? (LABELS[key] ?? key)
+      : issueField(issue) === 'visual'
+        ? 'Visuel du projet'
+        : 'Réalisation',
     index === undefined ? '' : ` ${Number(index) + 1}`,
     language ? ` (${language.toUpperCase()})` : '',
   ].join('');
   const message =
     issue.code === 'slug-taken'
       ? 'Une autre réalisation a déjà cette adresse.'
-      : issue.code === 'reference'
-        ? 'Un outil ou une image n’existe plus.'
-        : issue.code === 'custom'
-          ? (CUSTOM[issue.message] ?? issue.message)
-          : issue.code === 'invalid_format'
-            ? 'Format invalide.'
-            : issue.code === 'too_big'
-              ? 'Trop long.'
-              : 'À remplir.';
+      : issue.code === 'missing-alt'
+        ? 'Texte alternatif à écrire : ce que montre l’image.'
+        : issue.code === 'reference'
+          ? 'Un outil ou une image n’existe plus.'
+          : issue.code === 'custom'
+            ? (CUSTOM[issue.message] ?? issue.message)
+            : issue.code === 'invalid_format'
+              ? 'Format invalide.'
+              : issue.code === 'too_big'
+                ? 'Trop long.'
+                : 'À remplir.';
   return { field, message };
+}
+
+const VISUAL_RULES = new Set(Object.keys(CUSTOM));
+
+/**
+ * The field an issue belongs to: its path's first key, or `visual` for the
+ * rule between a project's logo and its own visuals, which the record carries
+ * as a whole.
+ */
+export function issueField(issue: WorkIssue): string {
+  const key = issue.path[0];
+  if (key !== undefined) return String(key);
+  return issue.code === 'custom' && VISUAL_RULES.has(issue.message) ? 'visual' : '';
 }
 
 /** Whether an issue concerns a field, so the field shows it. */

@@ -16,7 +16,10 @@ import { ICON_CATALOG } from '@portfolio/shared-types/icon-catalog';
 import { DEFAULT_TOOL_MARK, toolView } from '@core/data/tool-marks/tool-marks';
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
 import { IconPickerComponent } from '@features/admin/components/icon-picker/icon-picker.component';
-import { AdminContentStore } from '@features/admin/stores/admin-content/admin-content.store';
+import {
+  AdminContentStore,
+  type ImportedMark,
+} from '@features/admin/stores/admin-content/admin-content.store';
 import { matchIcon } from '@features/admin/utils/icon-match/icon-match';
 import { type Pair, slugify } from '@features/admin/utils/work-form/work-form';
 
@@ -51,17 +54,21 @@ export class ToolFormComponent {
   protected readonly slug = signal('');
   private readonly slugEdited = signal(false);
   protected readonly icon = signal<string | null>(null);
+  /** An SVG imported in the picker, in place of a catalog icon. */
+  protected readonly mark = signal<ImportedMark | null>(null);
   protected readonly picking = signal(false);
   protected readonly pending = signal(false);
   protected readonly failure = signal<string | null>(null);
   protected readonly existing = signal<Tool | null>(null);
 
-  protected readonly iconTitle = computed(
-    () => ICON_CATALOG.find((icon) => icon.slug === this.icon())?.title ?? 'icône par défaut',
+  protected readonly iconTitle = computed(() =>
+    this.mark()
+      ? 'SVG importé'
+      : (ICON_CATALOG.find((icon) => icon.slug === this.icon())?.title ?? 'icône par défaut'),
   );
   protected readonly iconMask = computed(
     () =>
-      `url('${ICON_CATALOG.find((icon) => icon.slug === this.icon())?.src ?? DEFAULT_TOOL_MARK}')`,
+      `url('${this.mark()?.src ?? ICON_CATALOG.find((icon) => icon.slug === this.icon())?.src ?? DEFAULT_TOOL_MARK}')`,
   );
   protected readonly existingName = computed(() => {
     const tool = this.existing();
@@ -79,6 +86,11 @@ export class ToolFormComponent {
       this.icon.set(matchIcon(name));
       this.dialog().nativeElement.showModal();
     });
+  }
+
+  protected chooseIcon(slug: string | null): void {
+    this.mark.set(null);
+    this.icon.set(slug);
   }
 
   protected rename(label: Pair): void {
@@ -99,10 +111,11 @@ export class ToolFormComponent {
     if (!this.ready() || this.pending()) return;
     this.pending.set(true);
     this.failure.set(null);
+    const mark = this.mark();
     const result = await this.store.createTool({
       slug: this.slug(),
       label: this.label(),
-      icon: this.icon(),
+      icon: mark ? { asset: mark.id } : this.icon(),
     });
     this.pending.set(false);
     if ('failure' in result) {
