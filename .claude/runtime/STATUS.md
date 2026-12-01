@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-11-30. Describes `main` (shell, world pages, contact, the
+Last updated 2026-12-01 (V1.1.0 live). Describes `main` (shell, world pages, contact, the
 pointer's « fil », the project page, the 404 and the bilingual site's first
 PR, ADR-0017) with `feat/i18n-content` (its second PR, the content in both
 languages), `refactor/app-architecture` (the app's layering, ADR-0018) and
