@@ -61,6 +61,9 @@
       <b>{{ store.pendingCount() }}</b> modification(s) en attente
     }
   </span>
+  <a class="adm-btn" [href]="preview().href" [attr.hreflang]="preview().locale">{{
+    preview().label
+  }}</a>
   <button type="button" class="adm-btn adm-btn--primary" (click)="openPublish()">
     Publier le site
   </button>

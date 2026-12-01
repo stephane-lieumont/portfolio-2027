@@ -18,7 +18,13 @@ import type { AdminWork, PublishResult } from '@portfolio/shared-types/admin';
 import type { WorkKind } from '@portfolio/shared-types';
 import { filter, map } from 'rxjs';
 
-import { SECTIONS, SITE_LOCALE } from '@core/i18n/site-locale/site-locale';
+import {
+  SECTIONS,
+  SITE_LOCALE,
+  otherLocale,
+  pageAt,
+  pageHref,
+} from '@core/i18n/site-locale/site-locale';
 import { AdminSessionService } from '@core/services/admin-session/admin-session.service';
 import { ContentStore } from '@core/stores/content/content.store';
 import {
@@ -116,6 +122,18 @@ export class AdminChromeComponent {
     return (['contact', 'legal', 'cgi', 'dev'] as const).find((key) =>
       segments.includes(this.paths[key]),
     );
+  });
+  /**
+   * The same page in the other tree, each with its own compiled interface
+   * strings (ADR-0026): a full load, since the other language is another build.
+   */
+  protected readonly preview = computed(() => {
+    const locale = otherLocale(SITE_LOCALE);
+    return {
+      locale,
+      href: pageHref(pageAt(this.url().split(/[?#]/)[0] ?? '', SITE_LOCALE), locale),
+      label: `Aperçu ${locale.toUpperCase()}`,
+    };
   });
   protected readonly pendingRows = computed(() =>
     this.store.pending().map((work) => ({

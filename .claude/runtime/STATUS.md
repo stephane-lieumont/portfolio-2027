@@ -106,6 +106,11 @@ upload older than an hour), rows and files, its original once no crop of it
 is left; versions do not keep an image alive, and the site's own files are
 never touched. The seed no longer rewrites an image's row once the back
 office owns the works (an alt edited in place would be undone on deploy).
+« Aperçu EN » in the admin bar (« Aperçu FR » in the English tree) loads the
+same admin page in the other tree, drafts included, with its own compiled
+interface strings (ADR-0026); the header's language switch keeps the page
+too. Locally the trees are two dev servers (`pnpm dev` on 4300,
+`dev:en` on another port), so the link only lands under nginx.
 **Not yet**: a media library to browse and reuse images, the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
 previewing a project page or an unpublished work's page, and the rebuild on
