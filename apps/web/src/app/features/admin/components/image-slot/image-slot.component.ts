@@ -10,13 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import {
-  type AdminMedia,
-  type Crop,
-  UPLOAD_LIMITS,
-  type UploadPurpose,
-  type WorkIssue,
-} from '@portfolio/shared-types/admin';
+import type { AdminMedia, Crop, UploadPurpose, WorkIssue } from '@portfolio/shared-types/admin';
+import { UPLOAD_LIMITS } from '@portfolio/shared-types/upload';
 
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
 import { ImageCropperComponent } from '@features/admin/components/image-cropper/image-cropper.component';

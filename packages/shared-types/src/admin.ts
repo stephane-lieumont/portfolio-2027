@@ -264,17 +264,7 @@ export type Crop = z.infer<typeof cropSchema>;
 export const uploadPurposeSchema = z.enum(['cover', 'presentation', 'render', 'logo']);
 export type UploadPurpose = z.infer<typeof uploadPurposeSchema>;
 
-export const COVER_RATIO = 4 / 3;
-
-/**
- * What an upload may weigh (spec 04 §3c). The pixel count is checked before
- * anything is decoded: a small file can hold a huge image.
- */
-export const UPLOAD_LIMITS = {
-  rasterBytes: 15 * 1024 * 1024,
-  svgBytes: 100 * 1024,
-  pixels: 40_000_000,
-} as const;
+export { COVER_RATIO, UPLOAD_LIMITS } from '@portfolio/shared-types/upload';
 
 /** `?purpose=cover&crop=x,y,width,height`: the file itself is the request's body. */
 export const mediaUploadQuerySchema = z

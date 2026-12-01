@@ -93,6 +93,22 @@ before(async () => {
     'server',
     '/data',
   );
+  // The bucket is prepared beside the API, as Infra_vps-ovh's deploy.sh does:
+  // the API's MinIO user may not create it.
+  const bucketDeadline = Date.now() + 30_000;
+  for (;;) {
+    const made = spawnSync('docker', [
+      'exec',
+      MINIO,
+      'sh',
+      '-c',
+      `mc alias set local http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null && mc mb --ignore-existing local/portfolio-media`,
+    ]);
+    if (made.status === 0) break;
+    if (Date.now() > bucketDeadline)
+      throw new Error(`MinIO never took the bucket:\n${made.stderr}`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
   const port = await freePort();
   const env = Object.entries(PRODUCTION_ENV).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
   // Restarted like the server's compose file does: MinIO may still be starting.

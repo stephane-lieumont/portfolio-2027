@@ -19,7 +19,8 @@
     "./admin": "./src/admin.ts",
     "./legal": "./src/legal.ts",
     "./legal-text": "./src/legal-text.ts",
-    "./icon-catalog": "./src/icon-catalog.ts"
+    "./icon-catalog": "./src/icon-catalog.ts",
+    "./upload": "./src/upload.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

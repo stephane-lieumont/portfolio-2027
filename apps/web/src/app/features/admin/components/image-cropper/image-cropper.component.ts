@@ -11,7 +11,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { COVER_RATIO, type Crop } from '@portfolio/shared-types/admin';
+import type { Crop } from '@portfolio/shared-types/admin';
+import { COVER_RATIO } from '@portfolio/shared-types/upload';
 
 import { cropOf, viewOf } from '@features/admin/utils/crop-frame/crop-frame';
 
