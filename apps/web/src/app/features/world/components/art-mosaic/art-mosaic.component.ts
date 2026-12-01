@@ -82,6 +82,7 @@ export class ArtMosaicComponent {
       const slug = inLocale(artwork.slug);
       const title = inLocale(artwork.title);
       return {
+        id: artwork.id,
         slug,
         title,
         year: artwork.releasedAt.slice(0, 4),

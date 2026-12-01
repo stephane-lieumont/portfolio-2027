@@ -19,13 +19,14 @@ export type MediaPurpose = z.infer<typeof mediaPurposeSchema>;
 
 /**
  * Where the file lives. `bucket`: MinIO, served under /medias (ADR-0003),
- * the renders and project visuals. `site`: the web app's own `public/`, the
- * client logos and the tools' marks, which ship with the build.
+ * everything uploaded from the back office. `site`: the web app's own
+ * `public/`, the seeded client logos and the catalog's marks, which ship with
+ * the build.
  */
 export const mediaStorageSchema = z.enum(['bucket', 'site']);
 export type MediaStorage = z.infer<typeof mediaStorageSchema>;
 
-const BUCKET_KEY = /^[a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:jpg|png|webp)$/;
+const BUCKET_KEY = /^[a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:jpg|png|webp|svg)$/;
 const SITE_PATH = /^\/(?!medias\/)[a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:svg|png|jpg|webp)$/;
 
 /**
@@ -55,27 +56,3 @@ export const mediaAssetSchema = z
     path: ['key'],
   });
 export type MediaAsset = z.infer<typeof mediaAssetSchema>;
-
-export const uploadTicketRequestSchema = z.object({
-  filename: z.string().min(1).max(255),
-  contentType: z.string().min(1),
-  byteSize: z.int().positive(),
-});
-export type UploadTicketRequest = z.infer<typeof uploadTicketRequestSchema>;
-
-/** Presigned URL: the browser pushes the file to MinIO without passing through the API. */
-export const uploadTicketSchema = z.object({
-  assetId: z.uuid(),
-  objectKey: z.string().min(1),
-  uploadUrl: z.url(),
-  expiresAt: z.iso.datetime(),
-});
-export type UploadTicket = z.infer<typeof uploadTicketSchema>;
-
-export const confirmUploadInputSchema = z.object({
-  assetId: z.uuid(),
-  alt: altTextSchema.default({ fr: '', en: '' }),
-  width: z.int().positive().nullable().default(null),
-  height: z.int().positive().nullable().default(null),
-});
-export type ConfirmUploadInput = z.infer<typeof confirmUploadInputSchema>;

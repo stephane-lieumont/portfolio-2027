@@ -21,7 +21,7 @@
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait && pnpm --filter @portfolio/api media:mock",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build:site"
   },

@@ -1,18 +1,9 @@
-import {
-  contactPageSchema,
-  siteSettingsSchema,
-  worldPageSchema,
-} from '@portfolio/shared-types';
+import { contactPageSchema, siteSettingsSchema, worldPageSchema } from '@portfolio/shared-types';
 import { describe, expect, it } from 'vitest';
 
 import { ARTWORKS, PROJECTS, STACK, TOOLS } from '@core/data/content/content.generated';
-import {
-  CONTACT_PAGE,
-  SITE_SETTINGS,
-  STATIC_ASSETS,
-  STATIC_FILES,
-  WORLD_PAGES,
-} from './world-content';
+import { CONTACT_PAGE, SITE_SETTINGS, WORLD_PAGES } from '@core/data/content/content.generated';
+import { STATIC_ASSETS, STATIC_FILES } from './world-content';
 
 // The static content stands in for the API. If it drifts from the schemas the
 // API will validate against, the swap stops being a change of source and the

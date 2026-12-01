@@ -1,0 +1,140 @@
+<div class="slot" [attr.data-slot]="slot()">
+  <p class="slot__label" [id]="slot() + '-label'">
+    {{ definition().label }}
+    @if (definition().crop) {
+      <span class="slot__ratio">4:3</span>
+    }
+  </p>
+
+  @if (media(); as media) {
+    <div
+      class="slot__media"
+      [class.slot__media--logo]="definition().logo"
+      [class.slot__media--whole]="!definition().crop"
+      [style.aspect-ratio]="definition().crop ? '4 / 3' : null"
+    >
+      @if (broken()) {
+        <p class="slot__missing">Visuel en ligne, introuvable depuis ce poste.</p>
+      } @else if (definition().focal) {
+        <div
+          class="slot__focal"
+          tabindex="0"
+          role="group"
+          [attr.aria-label]="focalLabel() + ' — clic ou flèches du clavier pour le déplacer'"
+          (click)="placeFocal($event)"
+          (keydown)="moveFocal($event)"
+        >
+          <img [src]="media.src" alt="" (error)="broken.set(true)" />
+          <span
+            class="slot__dot"
+            aria-hidden="true"
+            [style.left.%]="point().x * 100"
+            [style.top.%]="point().y * 100"
+          ></span>
+        </div>
+      } @else {
+        <img [src]="media.src" alt="" (error)="broken.set(true)" />
+      }
+    </div>
+    @if (media.pending) {
+      <p class="slot__state">En attente de publication : visible ici seulement.</p>
+    }
+    @if (definition().previews; as previews) {
+      <div class="slot__previews">
+        @for (preview of previews; track preview[1]) {
+          <figure class="slot__preview">
+            <div
+              class="slot__box"
+              [style.aspect-ratio]="preview[0]"
+              [style.background-image]="broken() ? null : 'url(' + media.src + ')'"
+              [style.background-position]="
+                definition().focal ? point().x * 100 + '% ' + point().y * 100 + '%' : 'center'
+              "
+            ></div>
+            <figcaption>{{ preview[1] }}</figcaption>
+          </figure>
+        }
+      </div>
+    }
+    <div class="slot__actions">
+      @if (media.crop) {
+        <button
+          type="button"
+          class="btn-admin btn-admin--quiet"
+          [disabled]="busy()"
+          (click)="recrop()"
+        >
+          Recadrer
+        </button>
+      }
+      <label class="btn-admin btn-admin--quiet slot__pick">
+        Remplacer
+        <input
+          type="file"
+          class="slot__file"
+          [accept]="accept()"
+          [disabled]="busy()"
+          (change)="chose($event)"
+        />
+      </label>
+      <button
+        type="button"
+        class="btn-admin btn-admin--quiet"
+        [disabled]="busy()"
+        (click)="remove()"
+      >
+        Retirer
+      </button>
+    </div>
+    <app-bilingual-field
+      label="Texte alternatif"
+      hint="Ce que montre l’image, pour qui ne la voit pas ; jamais le titre répété."
+      [max]="200"
+      [value]="alt()"
+      [issues]="altIssues()"
+      (changed)="editAlt($event)"
+    />
+  } @else {
+    <label
+      class="slot__drop"
+      [class.is-over]="over()"
+      (dragover)="dragOver($event)"
+      (dragleave)="over.set(false)"
+      (drop)="dropped($event)"
+    >
+      <strong>Dépose l’image ici</strong> ou <span class="slot__choose">choisis un fichier</span>
+      <span class="slot__types">{{ definition().typeNames }}</span>
+      <input
+        type="file"
+        class="slot__file"
+        [accept]="accept()"
+        [disabled]="busy()"
+        [attr.aria-labelledby]="slot() + '-label'"
+        (change)="chose($event)"
+      />
+    </label>
+  }
+
+  <p class="field__hint">{{ definition().help }}</p>
+  <p class="slot__message" role="status">
+    @if (busy()) {
+      Envoi…
+    }
+  </p>
+  @if (failure(); as failure) {
+    <p class="slot__failure" role="alert">{{ failure }}</p>
+  }
+  @for (message of otherIssues(); track $index) {
+    <p class="slot__failure">{{ message }}</p>
+  }
+</div>
+
+@if (cropping(); as cropping) {
+  <app-image-cropper
+    [src]="cropping.src"
+    [label]="definition().label"
+    [initial]="cropping.initial"
+    (cropped)="cropped($event)"
+    (closed)="closeCropper()"
+  />
+}

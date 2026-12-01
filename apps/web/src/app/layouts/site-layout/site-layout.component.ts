@@ -20,6 +20,7 @@ import {
 import { filter } from 'rxjs';
 
 import { NAV } from '@core/data/nav-items';
+import { inLocale } from '@core/i18n/in-locale.pipe';
 import {
   PATHS,
   SITE_LOCALE,
@@ -32,6 +33,7 @@ import {
 import { ReadingAnchorService } from '@core/services/motion/reading-anchor/reading-anchor.service';
 import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
 import { RouteTransitionsService } from '@core/services/route-transitions/route-transitions.service';
+import { ContentStore } from '@core/stores/content/content.store';
 import { WorldStore, currentness } from '@core/stores/world/world.store';
 import { MotesComponent } from '@layouts/site-layout/components/motes/motes.component';
 import { SocialDockComponent } from '@layouts/site-layout/components/social-dock/social-dock.component';
@@ -51,6 +53,9 @@ export class SiteLayoutComponent {
   private readonly languageLink = viewChild.required<ElementRef<HTMLAnchorElement>>('languageLink');
 
   protected readonly nav = NAV;
+  /** Content, edited from the back office (spec 04 §3b). */
+  private readonly content = inject(ContentStore);
+  protected readonly roleLine = computed(() => inLocale(this.content.settings().roleLine));
   protected readonly legalPath = PATHS.legal;
 
   /** The startup loader's word, one letter per span for its wave. */

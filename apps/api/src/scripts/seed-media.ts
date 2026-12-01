@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path';
 import { Client as MinioClient } from 'minio';
 
 import { loadConfig } from '../config.ts';
+import { publicReadPolicy } from '../plugins/storage.ts';
 
 const DEFAULT_SOURCE = resolve(
   import.meta.dirname,
@@ -71,20 +72,6 @@ const PROJECTS: Record<string, string> = {
  * anonymous GET has to work; anonymous PUT would let anyone replace a render
  * with anything at all.
  */
-function readOnlyPolicy(bucket: string): string {
-  return JSON.stringify({
-    Version: '2012-10-17',
-    Statement: [
-      {
-        Effect: 'Allow',
-        Principal: { AWS: ['*'] },
-        Action: ['s3:GetObject'],
-        Resource: [`arn:aws:s3:::${bucket}/*`],
-      },
-    ],
-  });
-}
-
 async function main(): Promise<void> {
   const source = process.argv[2] ?? DEFAULT_SOURCE;
   const config = loadConfig();
@@ -102,7 +89,7 @@ async function main(): Promise<void> {
     await client.makeBucket(bucket);
     console.log(`created bucket ${bucket}`);
   }
-  await client.setBucketPolicy(bucket, readOnlyPolicy(bucket));
+  await client.setBucketPolicy(bucket, publicReadPolicy(bucket));
 
   const entries = Object.entries({ ...CGI, ...PROJECTS });
   const missing: string[] = [];

@@ -61,6 +61,7 @@ function roleLine(project: Project): string {
         @for (project of cards(); track project.id) {
           <li
             class="row enter-line"
+            [attr.data-work]="project.id"
             [class.is-current]="project.id === current()"
             [style.--line]="lineStart() + $index"
             appWorldReveal="row"

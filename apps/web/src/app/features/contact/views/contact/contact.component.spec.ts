@@ -6,7 +6,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { API_BASE_URL } from '@core/config/api.config';
-import { CONTACT_PAGE, SITE_SETTINGS } from '@core/data/world-content/world-content';
+import { CONTACT_PAGE, SITE_SETTINGS } from '@core/data/content/content.generated';
 import {
   type FrameCallback,
   FrameLoopService,

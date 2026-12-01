@@ -29,6 +29,10 @@ describe('mediaSrcset', () => {
     expect(srcset('cgi/large.jpg', 4000)).toMatch(/large-2560\.webp 2560w$/);
   });
 
+  it('reads a draft’s private upload, and its variants, through the admin API', () => {
+    expect(srcset('pending/0a1b.jpg', 640)).toBe('/api/admin/media/pending/0a1b-640.webp 640w');
+  });
+
   it('never lists a candidate whose name and width disagree', () => {
     for (const width of [400, 640, 900, 1080, 1100, 1280, 1920, 2400, 2560, 5000]) {
       for (const candidate of srcset('cgi/x.jpg', width).split(', ')) {

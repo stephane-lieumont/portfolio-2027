@@ -2,10 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API_BASE_URL } from '@core/config/api.config';
+import { AdminContentStore } from '@features/admin/stores/admin-content/admin-content.store';
 import { AdminComponent } from './admin.component';
 
 const SESSION = { email: 'owner@example.com', csrfToken: 'c'.repeat(43) };
@@ -28,6 +30,7 @@ async function render(open: boolean): Promise<void> {
   if (open) check.flush(SESSION);
   else check.flush(null, { status: 401, statusText: 'Unauthorized' });
   await settle();
+  if (open) await editMode();
 }
 
 beforeEach(() => {
@@ -37,6 +40,8 @@ beforeEach(() => {
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: API_BASE_URL, useValue: '/api' },
+      provideRouter([{ path: 'developpeur', children: [] }]),
+      AdminContentStore,
     ],
   });
   http = TestBed.inject(HttpTestingController);
@@ -50,6 +55,14 @@ function fill(values: Record<string, string>): void {
     if (!input) throw new Error(`no ${name} field`);
     input.value = value;
   }
+}
+
+/** Edit mode loads the drafts as soon as it opens. */
+async function editMode(): Promise<void> {
+  http
+    .expectOne('/api/admin/content')
+    .flush({ works: [], tools: [], pages: [], preview: null, live: null });
+  await settle();
 }
 
 const submit = () =>
@@ -122,15 +135,18 @@ describe('AdminComponent', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Trop de tentatives');
   });
 
-  it('opens the session, then signs out', async () => {
+  it('opens the session on edit mode, then signs out', async () => {
     await render(false);
     fill({ email: SESSION.email, password: 'a long password', code: '123456' });
     submit();
     http.expectOne('/api/admin/session').flush(SESSION);
     await settle();
-    expect(host.textContent).toContain(SESSION.email);
+    await editMode();
+    expect(host.querySelector('app-admin-chrome .adm-bar')?.textContent).toContain('Mode édition');
 
-    host.querySelector<HTMLButtonElement>('button')?.click();
+    [...host.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label') === 'Se déconnecter')
+      ?.click();
     await settle();
     const out = http.expectOne('/api/admin/session');
     expect(out.request.method).toBe('DELETE');
@@ -143,6 +159,6 @@ describe('AdminComponent', () => {
   it('resumes an open session without asking again', async () => {
     await render(true);
     expect(host.querySelector('form')).toBeNull();
-    expect(host.textContent).toContain(SESSION.email);
+    expect(host.querySelector('app-admin-chrome')).not.toBeNull();
   });
 });

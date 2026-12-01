@@ -10,5 +10,6 @@ Drawn as CSS masks in the world's ink, like `../simple-icons/`.
 | `appstore.svg`       | TestFlight (Apple's App Store mark; TestFlight has none in a free set) | Simple Icons 13.21.0                                                     | CC0     |
 | `infinity.svg`       | CI/CD (generic)                                                        | Lucide 0.460.0                                                           | ISC     |
 | `flask-conical.svg`  | Unit tests (generic)                                                   | Lucide 0.460.0                                                           | ISC     |
+| `box.svg`            | Any tool without a mark of its own (the default)                       | Lucide 0.460.0                                                           | ISC     |
 
 The brand marks remain their owners' trademarks; they identify the tool used, nothing more.

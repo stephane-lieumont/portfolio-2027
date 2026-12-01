@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import type { WorldKey, WorldPage } from '@portfolio/shared-types';
+import type { WorldPage } from '@portfolio/shared-types';
 
 import { type Glyph, nameWords } from '@common/utils/hero-letters';
 import { NAV } from '@core/data/nav-items';
 import { toolView } from '@core/data/tool-marks/tool-marks';
 import { inLocale } from '@core/i18n/in-locale.pipe';
-import { SITE_LOCALE, type SiteLocale } from '@core/i18n/site-locale/site-locale';
+import { SITE_LOCALE } from '@core/i18n/site-locale/site-locale';
 import { ContentStore } from '@core/stores/content/content.store';
 
 export const NAME = 'Stéphane Lieumont';
@@ -22,22 +22,14 @@ export interface RoleGlyph extends Glyph {
  * of LEAD, and « 3D » whole (presentation, spec 03). Positions in the word,
  * which differ between « GRAPHISTE 3D » and « 3D ARTIST ».
  */
-const ACCENTS: Readonly<Record<WorldKey, Readonly<Record<SiteLocale, readonly number[]>>>> = {
-  dev: { fr: [2], en: [2] },
-  cgi: { fr: [10, 11], en: [0, 1] },
-};
-
-export function roleGlyphs(
-  word: string,
-  world: WorldKey,
-  locale: SiteLocale = SITE_LOCALE,
-): RoleGlyph[] {
+/** The role word's letters, those at `accents` set in the italic accent (the A of LEAD). */
+export function roleGlyphs(word: string, accents: readonly number[]): RoleGlyph[] {
   let step = 0;
   return [...word].map((char, index) => ({
     char,
     index,
     space: char === ' ',
-    italic: ACCENTS[world][locale].includes(index),
+    italic: accents.includes(index),
     step: char === ' ' ? step : step++,
   }));
 }
@@ -102,5 +94,7 @@ export class WorldHeroComponent {
       .join(' · ');
   });
   protected readonly roleWord = computed(() => inLocale(this.page().roleWord));
-  protected readonly role = computed(() => roleGlyphs(this.roleWord(), this.page().world));
+  protected readonly role = computed(() =>
+    roleGlyphs(this.roleWord(), this.page().roleAccents[SITE_LOCALE]),
+  );
 }

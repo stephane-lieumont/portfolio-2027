@@ -82,9 +82,7 @@
       "indexes": {
         "media_assets_object_key_unique": {
           "name": "media_assets_object_key_unique",
-          "columns": [
-            "object_key"
-          ],
+          "columns": ["object_key"],
           "isUnique": true
         }
       },
@@ -171,27 +169,17 @@
       "indexes": {
         "works_kind_slug_fr_unique": {
           "name": "works_kind_slug_fr_unique",
-          "columns": [
-            "kind",
-            "slug_fr"
-          ],
+          "columns": ["kind", "slug_fr"],
           "isUnique": true
         },
         "works_kind_slug_en_unique": {
           "name": "works_kind_slug_en_unique",
-          "columns": [
-            "kind",
-            "slug_en"
-          ],
+          "columns": ["kind", "slug_en"],
           "isUnique": true
         },
         "works_kind_status_released_idx": {
           "name": "works_kind_status_released_idx",
-          "columns": [
-            "kind",
-            "status",
-            "released_at"
-          ],
+          "columns": ["kind", "status", "released_at"],
           "isUnique": false
         }
       },

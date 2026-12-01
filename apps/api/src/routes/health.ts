@@ -15,7 +15,7 @@ export default async function healthRoutes(app: FastifyInstance): Promise<void> 
     }
 
     try {
-      await app.storage.client.bucketExists(app.storage.bucket);
+      await app.storage.ready();
       checks.storage = true;
     } catch (error) {
       app.log.error({ error }, 'health: stockage objet indisponible');

@@ -50,6 +50,19 @@ function asset(references: References, id: string, purpose: MediaPurpose): Media
   return found;
 }
 
+/**
+ * Where a page loads a bucket file from by path, as a logo or a mark is
+ * named: under /medias like every bucket file (ADR-0003), or through the
+ * admin's own route while it is a draft's, which visitors never read.
+ */
+export function bucketSrc(key: string): string {
+  return key.startsWith('pending/') ? `/api/admin/media/${key}` : `/medias/${key}`;
+}
+
+/** A logo's or a mark's path: a site file is named by its path already. */
+export const srcOf = (asset: MediaAsset): string =>
+  asset.storage === 'bucket' ? bucketSrc(asset.key) : asset.key;
+
 function contentImage({ key, alt, width, height, averageColor }: MediaAsset): ContentImage {
   return { key, alt, width, height, ...(averageColor ? { averageColor } : {}) };
 }
@@ -58,7 +71,7 @@ export function resolveTool(references: References, tool: ToolRecord): Tool {
   const icon = tool.icon === null ? null : asset(references, tool.icon, 'mark');
   return toolSchema.parse({
     ...tool,
-    icon: icon && { src: icon.key, width: icon.width, height: icon.height },
+    icon: icon && { src: srcOf(icon), width: icon.width, height: icon.height },
   });
 }
 
@@ -84,7 +97,7 @@ export function resolveProject(references: References, project: ProjectRecord): 
     }),
     ...(logoAsset && {
       logo: {
-        src: logoAsset.key,
+        src: srcOf(logoAsset),
         width: logoAsset.width,
         height: logoAsset.height,
         ...(logoAsset.variants && { variants: logoAsset.variants }),

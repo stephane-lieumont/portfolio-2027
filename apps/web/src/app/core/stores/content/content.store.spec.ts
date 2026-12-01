@@ -5,7 +5,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ContentStore, PUBLISHED_CONTENT, SITE_CONTENT, type SiteContent } from './content.store';
+import { ContentStore, PUBLISHED_CONTENT, type SiteContent } from './content.store';
 
 describe('ContentStore', () => {
   describe('on a public route', () => {
@@ -37,24 +37,26 @@ describe('ContentStore', () => {
     });
   });
 
-  it('follows the content it is given, as the admin feeds it drafts', () => {
-    const content = signal<SiteContent>(PUBLISHED_CONTENT);
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection(), { provide: SITE_CONTENT, useValue: content }],
-    });
+  it('shows edit mode’s drafts, then the published build again', () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const store = TestBed.inject(ContentStore);
+    const drafts = signal<SiteContent>(PUBLISHED_CONTENT);
     const [first, ...others] = PUBLISHED_CONTENT.projects;
 
-    content.set({ ...PUBLISHED_CONTENT, projects: others });
+    store.showDrafts(drafts);
+    drafts.set({ ...PUBLISHED_CONTENT, projects: others });
     expect(store.projects()).not.toContain(first);
 
     const angular = store.toolBySlug('angular');
     const stack = PUBLISHED_CONTENT.stack.filter((entry) => entry.domain === 'dev');
-    content.set({
+    drafts.set({
       ...PUBLISHED_CONTENT,
       stack: [{ ...stack[0], tool: angular, position: 99 }, ...stack.slice(1)],
     });
     expect(store.stackOf('dev').at(-1)?.position).toBe(99);
+
+    store.showDrafts(null);
+    expect(store.projects()).toBe(PUBLISHED_CONTENT.projects);
   });
 });
 

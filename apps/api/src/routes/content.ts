@@ -1,21 +1,25 @@
 import { LOCALES } from '@portfolio/shared-types/localized';
-import type { MediaAsset } from '@portfolio/shared-types/media';
 import {
   type WorkKind,
   artworkRecordSchema,
   projectRecordSchema,
 } from '@portfolio/shared-types/project';
+import { legalPageSchema } from '@portfolio/shared-types/legal';
 import { stackEntryRecordSchema } from '@portfolio/shared-types/stack';
-import { worldKeySchema } from '@portfolio/shared-types/world';
+import {
+  contactPageSchema,
+  siteSettingsSchema,
+  worldKeySchema,
+  worldPageSchema,
+} from '@portfolio/shared-types/world';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import type { Db } from '../db/open-database.ts';
-import { mediaAssets, stack, tools, works } from '../db/schema.ts';
+import { loadReferences } from '../db/load-references.ts';
+import { pages, stack, works } from '../db/schema.ts';
 import {
   type References,
-  referencesOf,
   resolveArtwork,
   resolveProject,
   resolveStackEntry,
@@ -24,36 +28,6 @@ import {
 
 const slugParamsSchema = z.object({ locale: z.enum(LOCALES), slug: z.string() });
 const stackQuerySchema = z.object({ domain: worldKeySchema.optional() });
-
-/** Every asset and tool, which records point at by id: a few dozen rows, read whole. */
-function loadReferences(db: Db): References {
-  const media = db
-    .select({
-      id: mediaAssets.id,
-      purpose: mediaAssets.purpose,
-      storage: mediaAssets.storage,
-      key: mediaAssets.key,
-      contentType: mediaAssets.contentType,
-      width: mediaAssets.width,
-      height: mediaAssets.height,
-      alt: mediaAssets.alt,
-      averageColor: mediaAssets.averageColor,
-      variants: mediaAssets.variants,
-    })
-    .from(mediaAssets)
-    .all()
-    .map(({ averageColor, variants, ...asset }): MediaAsset => ({
-      ...asset,
-      ...(averageColor ? { averageColor } : {}),
-      ...(variants ? { variants } : {}),
-    }));
-  const toolRecords = db
-    .select({ id: tools.id, slug: tools.slug, label: tools.label, icon: tools.icon })
-    .from(tools)
-    .orderBy(sql`rowid`)
-    .all();
-  return referencesOf(media, toolRecords);
-}
 
 /**
  * The public, read-only routes the site is prerendered from (ADR-0008,
@@ -67,7 +41,8 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
     reply.header('cache-control', 'no-cache');
   });
 
-  const published = (kind: WorkKind) => and(eq(works.kind, kind), eq(works.status, 'published'));
+  const published = (kind: WorkKind) =>
+    and(eq(works.kind, kind), eq(works.status, 'published'), eq(works.visible, true));
 
   function serveWorks<T>(
     path: string,
@@ -108,6 +83,22 @@ export default async function contentRoutes(app: FastifyInstance): Promise<void>
   serveWorks('/api/artworks', 'cgi', (references, document) =>
     resolveArtwork(references, artworkRecordSchema.parse(document)),
   );
+
+  // The pages' content: each world's top, the site settings, the contact page.
+  app.get('/api/pages', async () => {
+    const document = (key: string) =>
+      app.db.select({ document: pages.document }).from(pages).where(eq(pages.key, key)).get()
+        ?.document;
+    return {
+      worlds: {
+        dev: worldPageSchema.parse(document('world-dev')),
+        cgi: worldPageSchema.parse(document('world-cgi')),
+      },
+      settings: siteSettingsSchema.parse(document('settings')),
+      contact: contactPageSchema.parse(document('contact')),
+      legal: legalPageSchema.parse(document('legal')),
+    };
+  });
 
   app.get('/api/tools', async () => {
     const references = loadReferences(app.db);

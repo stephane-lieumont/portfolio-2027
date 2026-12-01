@@ -22,9 +22,17 @@ const toolFields = {
 export const toolRecordSchema = z.object({ ...toolFields, icon: z.uuid().nullable() });
 export type ToolRecord = z.infer<typeof toolRecordSchema>;
 
-/** A monochrome mark shipped from the site's `public/`, drawn as a CSS mask in the world's ink. */
+/**
+ * A monochrome mark drawn as a CSS mask in the world's ink: the catalog's,
+ * shipped from the site's `public/logos/`, or an imported SVG in the bucket.
+ */
 export const toolIconSchema = z.object({
-  src: z.string().regex(/^\/logos\/[a-z0-9/-]+\.(?:svg|png)$/, 'expected a mark under /logos'),
+  src: z
+    .string()
+    .regex(
+      /^\/(?:logos\/[a-z0-9/-]+\.(?:svg|png)|medias\/marks\/[a-z0-9-]+\.svg)$/,
+      'expected a mark under /logos or /medias/marks',
+    ),
   width: z.number().positive(),
   height: z.number().positive(),
 });

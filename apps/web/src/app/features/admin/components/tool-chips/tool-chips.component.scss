@@ -1,0 +1,105 @@
+// The chips sit in the drawer, whose `.adm` host defines the --adm-* colours.
+
+:host {
+  display: grid;
+  gap: 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  color: var(--adm-ink);
+  gap: 6px;
+  align-items: center;
+  padding: 2px 4px;
+  border: 1px solid var(--adm-line);
+  border-radius: 999px;
+  background: var(--adm-panel-2);
+
+  &.is-dragged {
+    opacity: 0.5;
+  }
+}
+
+.chip__handle,
+.chip__remove {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: grab;
+
+  &:focus-visible {
+    outline: 3px solid var(--adm-accent);
+  }
+}
+
+.chip__remove {
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.chip__label {
+  color: var(--adm-ink);
+}
+
+.chip__mark {
+  inline-size: 16px;
+  block-size: 16px;
+  background: currentcolor;
+  mask: var(--mask) center / contain no-repeat;
+}
+
+.chips__help {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.chips__search-label {
+  font-weight: 600;
+}
+
+.chips__results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips__result {
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border: 1px dashed var(--adm-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--adm-ink);
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--adm-accent);
+  }
+}
+
+.chips__result--new {
+  border-style: solid;
+  border-color: var(--adm-accent);
+}
+
+.chips__empty {
+  color: var(--adm-muted);
+}

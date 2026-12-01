@@ -1,0 +1,50 @@
+// The « Images » tab's choice between a client's logo and a project's own
+// visuals, under `.adm` like the rest of the drawer.
+.adm {
+  .choice {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .choice__item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--adm-line);
+    border-radius: 10px;
+    cursor: pointer;
+
+    &:has(input:checked) {
+      border-color: var(--adm-accent);
+      background: rgb(242 161 84 / 6%);
+    }
+
+    &:has(input:focus-visible) {
+      outline: 3px solid var(--adm-accent);
+      outline-offset: 1px;
+    }
+
+    input {
+      flex: none;
+      inline-size: 18px;
+      block-size: 18px;
+      margin: 2px 0 0;
+      accent-color: var(--adm-accent);
+    }
+
+    small {
+      display: block;
+      color: var(--adm-muted);
+    }
+  }
+
+  .choice__issue {
+    margin: 0;
+    color: var(--adm-danger);
+    font-size: 13px;
+  }
+}

@@ -25,7 +25,8 @@ export function worldOfPath(
   previous: WorldKey,
   locale: SiteLocale = SITE_LOCALE,
 ): WorldKey {
-  const { page } = pageAt(path, locale);
+  // Edit mode is the public page under /admin (ADR-0026): it takes that page's world.
+  const { page } = pageAt(path.replace(/^\/admin(?=\/)/, ''), locale);
   if (page === 'dev' || page === 'project') return 'dev';
   if (page === 'cgi' || page === 'piece') return 'cgi';
   return previous;

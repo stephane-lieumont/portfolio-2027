@@ -1,0 +1,105 @@
+// The page drawer's own parts (its Stack, the role word's accents), beside
+// the drawer frame it shares with the work drawer. Unscoped under `.adm`, as that one.
+
+.adm {
+  .stack-item {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--adm-line);
+    border-radius: 12px;
+    background: var(--adm-panel-2);
+  }
+
+  .stack-item__head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .stack-item__name {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    align-items: baseline;
+    min-inline-size: 0;
+
+    small {
+      color: var(--adm-muted);
+    }
+  }
+
+  .ico-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border: 1px solid var(--adm-line);
+    border-radius: 8px;
+    background: none;
+    color: var(--adm-ink);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--adm-accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--adm-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .ico-btn--auto {
+    border-style: dashed;
+    color: var(--adm-muted);
+  }
+
+  .ico {
+    inline-size: 18px;
+    block-size: 18px;
+    background: currentcolor;
+    mask: var(--mask) center / contain no-repeat;
+  }
+
+  .accents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .accents__space {
+    inline-size: 10px;
+  }
+
+  .accents__letter {
+    min-inline-size: 34px;
+    block-size: 34px;
+    border: 1px solid var(--adm-line);
+    border-radius: 999px;
+    background: var(--adm-panel-2);
+    color: var(--adm-ink);
+    font: 600 13px / 1 var(--font-sans);
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--adm-accent);
+      color: var(--adm-accent-ink);
+      font-family: Georgia, serif;
+      font-style: italic;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--adm-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  // ---- dragging: the item follows the pointer, a gap stays where it goes ----
+  [data-handle] {
+    touch-action: none;
+    cursor: grab;
+  }
+}

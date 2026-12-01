@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { STACK, TOOLS } from '@core/data/content/content.generated';
-import { WORLD_PAGES } from '@core/data/world-content/world-content';
-import { toolView } from './tool-marks';
+import { WORLD_PAGES } from '@core/data/content/content.generated';
+import { DEFAULT_TOOL_MARK, toolView } from './tool-marks';
 
 const toolBySlug = (slug: string) => {
   const tool = TOOLS.find((candidate) => candidate.slug === slug);
@@ -45,7 +45,7 @@ describe('toolView', () => {
     expect(toolView(toolBySlug('unit-tests')).label).toBe('Tests unitaires');
   });
 
-  it('shows a tool without a mark by its name alone', () => {
-    expect(toolView(toolBySlug('csharp')).mask).toBeNull();
+  it('shows a tool without a mark of its own with the default one', () => {
+    expect(toolView(toolBySlug('csharp')).mask).toBe(`url('${DEFAULT_TOOL_MARK}')`);
   });
 });

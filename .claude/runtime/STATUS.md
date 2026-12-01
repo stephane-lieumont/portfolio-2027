@@ -32,6 +32,86 @@ GitHub, then a tag. The page only signs in and out: editing is the next PR
 the CSP and kept in the site image (they were excluded while never served).
 `pnpm dev` now loads the root `.env` into the API (it ran on defaults).
 
+**Edit mode — the prototype's look, and the pages (`feat/admin-drafts`,
+2026-12-01)** — the chrome is the prototype's (Stéphane: « je préférais
+comme c'était dans le proto »): admin bar on top, dark, pill buttons, orange
+« Publier le site », orange pencils shown on hover with their label on the
+left (dark on the 3D ground), « + Ajouter » in the works' heading, dark
+drawer under the bar. Pencils on the header's line, each world's hero
+(featured tools, role word and its accent letters, picked by clicking them),
+its presentation (lede, big sentence, 3–6 key figures) and its Stack (entries
+and their 2–6 « Maîtrise » points), and on the contact page's head. Lists
+reorder by the ⋮⋮ handle (drag or arrow keys, `SortableDirective`), mission
+steps included. The pages' content moved to the API: a `pages` table
+(world tops, settings with the new `roleLine`, contact; seeded once, then
+the back office's), page drafts and versions, the Stack published back into
+`stack` (the seed leaves it once the back office has published it),
+`GET /api/pages` read by content.mjs into content.generated.ts. The header
+line and the titles read `settings.roleLine` (the `@@site.role` string is
+gone); the hero's accents read `roleAccents`. `ContentStore.showDrafts()`
+lets edit mode show its drafts through the layout too.
+
+**Edit mode for the works (`feat/admin-drafts`, spec 04 §3b–§3c, 2026-11-30)**
+— signed in, `/admin` opens `/admin/developpeur` (and `/admin/graphisme-3d`,
+both trees): the world page itself, rendered from the drafts through
+`SITE_CONTENT` (lazy `admin.routes.ts`), a pencil on every project card and
+3D tile (`data-work`), a click on a work opening its drawer instead of its
+page, and an admin bar at the bottom (world, « Ajouter », Brouillon / En
+ligne, « Publier le site » with its count, log out). The drawer (native modal
+`<dialog>`) edits a project's titles, address, dates, series, links, texts,
+mission steps and tools (chips, drag or arrow keys), a piece's title,
+address, date, tools and double tile; FR and EN side by side, a missing
+language flagged at once; autosave 700 ms after typing with a revision (409 →
+« recharger » banner); « Vérifier » lists the issues with « Corriger »;
+visibility, deletion (confirmed in the drawer), « Revenir à la version
+publiée », history with « Restaurer ». « Publier le site » lists every
+pending change, publishes the complete ones in one transaction (a version
+each), says what is left, and offers « Tout abandonner » (confirmed, names
+every draft). API: `work_drafts`, `work_versions`, `works.visible`
+(migration 0006), `/api/admin/{content,works,drafts,publish}` behind
+`requireAdmin` + CSRF; drafts may be incomplete but not ill-typed, too long
+or carry unknown keys (`draftRefusals`, shared-types `admin.ts`); public
+routes serve published and visible works only. **The seed leaves the works
+alone once the back office has published one** (deploy.sh seeds on every
+deploy). **Tools** (spec 04 §3c): Enter on an unknown name in « Technos »
+opens « Nouvel outil » (both labels, slug, icon found by name, duplicate by
+slug or name offered instead); the Stack's icon button opens the catalog
+(190 marks, `shared-types/icon-catalog.ts`, files in `public/logos/`, families,
+search, « Par défaut » = Lucide box). Tools change in place, not as drafts
+(`/api/admin/tools`, POST/PATCH/usage); the seed only adds missing tools. A
+tool with no mark shows the box on the public site too; « Importer un SVG » in
+the catalog stores a sanitized mark under `marks/` (public at once, as tools
+change in place). **Images** (#55): the « Images » tab offers a project the
+choice between a client logo (SVG sanitized with DOMPurify, or PNG) and a
+cover cropped to 4:3 in the built-in cropper (drag, arrows, zoom; « Recadrer »
+starts again from the original, kept private under `originals/`) with a
+presentation visual and its 2:1 and 3:2 previews and an optional caption; a 3D
+piece has its render with a focal point (click or arrows) and its 4:3 and 2:1
+previews. `POST /api/admin/media` takes the file as the body, reads its real
+type from its bytes, caps it (15 MB, 40 MP, SVG 100 KB), re-encodes it (no
+metadata), derives the WebP variants and lands it under `pending/`, which the
+bucket policy (set by the API on every start) denies to visitors; the admin
+reads it through `/api/admin/media/pending/…`. The API's MinIO user only
+reads, writes and deletes objects: it neither creates the bucket nor sets its
+policy (Infra_vps-ovh PR #11's `deploy.sh` does, with root, before every
+deployment; `pnpm infra:up` locally through `media:mock`). The deploy
+workflow then checks that `/medias` carries a sandboxing CSP and nosniff,
+no `includeSubDomains`, and 404s `pending/` and `originals/`: **Infra #11
+must be deployed before the first V1.1 tag**. Publishing moves a work's
+pending images to public keys (`projects/<slug>-<id8>.jpg`…) and asks for every
+image's text alternative in both languages, which changes in place like a
+tool's name. Each publication then deletes every bucket image nothing uses any more (no
+work, page, draft or tool names it: replaced, removed, or a dropped draft's
+upload older than an hour), rows and files, its original once no crop of it
+is left; versions do not keep an image alive, and the site's own files are
+never touched. The seed no longer rewrites an image's row once the back
+office owns the works (an alt edited in place would be undone on deploy).
+**Not yet**: a media library to browse and reuse images, the limits table
+(the schema maxima apply), stale-English tracking, the session-expiry replay,
+previewing a project page or an unpublished work's page, and the rebuild on
+publish (#56): until then a publication changes the database, and the
+public site only at the next deploy.
+
 **Content store (`refactor/content-store`, ADR-0026, 2026-11-30)** — the
 pages read projects, pieces, the Stack, the world pages, the contact page and
 the site settings through `ContentStore` (`core/stores/content/`), never from

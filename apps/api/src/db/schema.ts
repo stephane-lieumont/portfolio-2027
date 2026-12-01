@@ -1,4 +1,12 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 /**
  * Every image the content uses (ADR-0022). The file stays where it is, in the
@@ -22,6 +30,17 @@ export const mediaAssets = sqliteTable('media_assets', {
   variants: text('variants', { mode: 'json' }).$type<number[]>(),
   /** Known once the API receives the file itself (V1.1 upload, #55). */
   byteSize: integer('byte_size'),
+  /**
+   * A cropped image's original, kept private under `originals/` so it can be
+   * cropped again, and where the crop sits in it (spec 04 §3b).
+   */
+  originalKey: text('original_key'),
+  crop: text('crop', { mode: 'json' }).$type<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -74,6 +93,8 @@ export const works = sqliteTable(
     slugEn: text('slug_en').notNull(),
     releasedAt: text('released_at'),
     document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+    /** Hidden works stay in the database and the admin, off the public site (spec 04 §3b). */
+    visible: integer('visible', { mode: 'boolean' }).notNull().default(true),
     publishedAt: text('published_at'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -83,6 +104,72 @@ export const works = sqliteTable(
     uniqueIndex('works_kind_slug_en_unique').on(table.kind, table.slugEn),
     index('works_kind_status_released_idx').on(table.kind, table.status, table.releasedAt),
   ],
+);
+
+/**
+ * The admin's pending change to a work, one per work, saved as it is typed.
+ * A work never published exists only here until it is. `deleted` is a
+ * pending deletion, applied by the next publication (spec 04 §3c).
+ */
+export const workDrafts = sqliteTable(
+  'work_drafts',
+  {
+    kind: text('kind', { enum: ['dev', 'cgi'] }).notNull(),
+    id: text('id').notNull(),
+    revision: integer('revision').notNull(),
+    visible: integer('visible', { mode: 'boolean' }).notNull(),
+    deleted: integer('deleted', { mode: 'boolean' }).notNull(),
+    document: text('document', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.id] })],
+);
+
+/** Every publication of a work, newest last: what « Restaurer » loads back into a draft. */
+export const workVersions = sqliteTable(
+  'work_versions',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind', { enum: ['dev', 'cgi'] }).notNull(),
+    workId: text('work_id').notNull(),
+    document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+    publishedAt: text('published_at').notNull(),
+  },
+  (table) => [index('work_versions_work_idx').on(table.kind, table.workId)],
+);
+
+/**
+ * The single records beside the works (spec 04 §3b): each world's top
+ * content, the site settings, the contact page. `document` is validated by its
+ * key's schema from `@portfolio/shared-types/world`. The Stack sections are
+ * the `stack` table's.
+ */
+export const pages = sqliteTable('pages', {
+  key: text('key').primaryKey(),
+  document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/** The admin's pending change to a page (a world's top, its Stack, the settings, contact). */
+export const pageDrafts = sqliteTable('page_drafts', {
+  key: text('key').primaryKey(),
+  revision: integer('revision').notNull(),
+  document: text('document', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** Every publication of a page: what « Restaurer » loads back. */
+export const pageVersions = sqliteTable(
+  'page_versions',
+  {
+    id: text('id').primaryKey(),
+    key: text('key').notNull(),
+    document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
+    publishedAt: text('published_at').notNull(),
+  },
+  (table) => [index('page_versions_key_idx').on(table.key)],
 );
 
 /**

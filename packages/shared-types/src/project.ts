@@ -82,13 +82,18 @@ export const contentImageSchema = z.object({
 export type ContentImage = z.infer<typeof contentImageSchema>;
 
 /**
- * A client's logo: an SVG or a transparent PNG in the site's
- * `public/logos/clients/`, named after the project's French slug, shown in its
- * own colours on a light plate (Stéphane, 2026-11-15). Replacing the file swaps
- * the logo with no content change.
+ * A client's logo: an SVG or a transparent PNG, shown in its own colours on a
+ * light plate (Stéphane, 2026-11-15). The seeded ones ship in the site's
+ * `public/logos/clients/`; an uploaded one lives in the bucket, under
+ * `/medias/logos/`, or under the admin's own route until it is published.
  */
 export const clientLogoSchema = z.object({
-  src: z.string().regex(/^\/logos\/clients\/[a-z0-9-]+\.(?:svg|png)$/, 'expected a client logo'),
+  src: z
+    .string()
+    .regex(
+      /^\/(?:logos\/clients|medias\/logos|api\/admin\/media\/pending)\/[a-z0-9-]+\.(?:svg|png)$/,
+      'expected a client logo',
+    ),
   /** The file's intrinsic proportions (its viewBox or pixels): they set its optical size. */
   width: z.number().positive(),
   height: z.number().positive(),

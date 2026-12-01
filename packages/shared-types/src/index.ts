@@ -7,3 +7,4 @@ export * from './contact.js';
 export * from './video.js';
 export * from './tool.js';
 export * from './stack.js';
+export * from './legal.js';

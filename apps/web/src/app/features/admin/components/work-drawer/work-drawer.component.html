@@ -1,0 +1,418 @@
+<dialog
+  #dialog
+  class="drawer"
+  data-lenis-prevent
+  aria-labelledby="drawer-title"
+  (cancel)="cancel($event)"
+>
+  <header class="drawer__head">
+    <div class="drawer__heading">
+      <p class="drawer__kind">
+        {{ isProject() ? 'Projet' : 'Œuvre 3D' }}
+        @if (!current().published) {
+          · <span class="tag">nouveau</span>
+        } @else if (current().draft) {
+          · <span class="tag">brouillon</span>
+        }
+      </p>
+      <h2 class="drawer__title" id="drawer-title">{{ title() }}</h2>
+    </div>
+    <button type="button" class="drawer__close" aria-label="Fermer" (click)="close()">×</button>
+  </header>
+
+  <p class="drawer__status" role="status">
+    {{ status() }}
+    @if (unpaired()) {
+      <span class="drawer__warn">· Français et anglais requis pour publier</span>
+    }
+  </p>
+  @if (conflict()) {
+    <div class="drawer__banner" role="alert">
+      Ce brouillon a été modifié dans un autre onglet ou un autre appareil.
+      <button type="button" class="btn-admin" (click)="reload()">Recharger</button>
+    </div>
+  }
+
+  <div class="drawer__tabs" role="tablist" aria-label="Sections">
+    @for (item of tabs(); track item.id; let i = $index) {
+      <button
+        type="button"
+        role="tab"
+        class="drawer__tab"
+        [id]="'tab-' + item.id"
+        [attr.aria-selected]="tab() === item.id"
+        [attr.aria-controls]="'panel-' + item.id"
+        [attr.tabindex]="tab() === item.id ? 0 : -1"
+        (click)="select(item.id)"
+        (keydown)="tabKey($event, i)"
+      >
+        {{ item.label }}
+        @if (item.issues > 0) {
+          <span class="drawer__badge" [attr.aria-label]="item.issues + ' à compléter'">{{
+            item.issues
+          }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="drawer__body">
+    @switch (tab()) {
+      @case ('essentiel') {
+        <section class="panel" role="tabpanel" id="panel-essentiel" aria-labelledby="tab-essentiel">
+          @for (field of texts().slice(0, 1); track field.key) {
+            <app-bilingual-field
+              [label]="field.label"
+              [max]="field.max"
+              [value]="textOf(field.key)"
+              [issues]="issuesAt(issues(), field.key)"
+              (changed)="setText(field.key, $event)"
+            />
+          }
+          <app-bilingual-field
+            label="Adresse de la page"
+            [hint]="slugHint()"
+            [max]="80"
+            [value]="form().slug"
+            [issues]="issuesAt(issues(), 'slug')"
+            (changed)="setSlug($event)"
+          />
+          <button type="button" class="btn-admin btn-admin--quiet" (click)="slugFromTitle()">
+            Générer depuis le titre
+          </button>
+
+          <div class="panel__grid">
+            @if (isProject()) {
+              <div class="field">
+                <label class="field__label" for="w-started">Début</label>
+                <input
+                  id="w-started"
+                  class="field__control"
+                  type="date"
+                  [value]="form().startedAt"
+                  (change)="setField('startedAt', $event)"
+                />
+              </div>
+            }
+            <div class="field">
+              <label class="field__label" for="w-released">{{
+                isProject() ? 'Fin' : 'Date'
+              }}</label>
+              <input
+                id="w-released"
+                class="field__control"
+                type="date"
+                [value]="form().releasedAt"
+                [disabled]="isProject() && form().releasedAt === ''"
+                (change)="setField('releasedAt', $event)"
+              />
+            </div>
+          </div>
+          @if (isProject()) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="form().releasedAt === ''"
+                (change)="setOngoing($event)"
+              />
+              En cours (« aujourd’hui »)
+            </label>
+            <div class="field">
+              <label class="field__label" for="w-series"
+                >Série <span class="field__optional">facultatif</span></label
+              >
+              <input
+                id="w-series"
+                class="field__control"
+                maxlength="60"
+                [value]="form().series"
+                (input)="setField('series', $event)"
+              />
+              <p class="field__hint">
+                Regroupe des projets liés : leurs pages se terminent sur la série.
+              </p>
+            </div>
+          } @else {
+            <label class="check">
+              <input type="checkbox" [checked]="form().featured" (change)="setFeatured($event)" />
+              Tuile double dans la mosaïque
+            </label>
+          }
+
+          <label class="check check--strong">
+            <input type="checkbox" [checked]="visible()" (change)="setVisible($event)" />
+            Visible sur le site
+          </label>
+        </section>
+      }
+      @case ('textes') {
+        <section class="panel" role="tabpanel" id="panel-textes" aria-labelledby="tab-textes">
+          @for (field of texts().slice(1); track field.key) {
+            <app-bilingual-field
+              [label]="field.label"
+              [max]="field.max"
+              [multiline]="field.multiline"
+              [optional]="field.optional ?? false"
+              [hint]="field.hint"
+              [value]="textOf(field.key)"
+              [issues]="issuesAt(issues(), field.key)"
+              (changed)="setText(field.key, $event)"
+            />
+          }
+          <h3 class="panel__title">Étapes de la mission</h3>
+          <p class="field__hint">
+            Les livrables concrets, dans l’ordre. Aucune pour une référence client.
+          </p>
+          <ol class="steps" appSortable (reorder)="reorderSteps($event)">
+            @for (step of form().missionSteps; track $index; let i = $index) {
+              <li class="steps__item steps__item--sortable" [attr.data-index]="i">
+                <button
+                  type="button"
+                  class="grip"
+                  data-handle
+                  [attr.aria-label]="'Déplacer l’étape ' + (i + 1) + ' (flèches haut et bas)'"
+                >
+                  ⋮⋮
+                </button>
+                <app-bilingual-field
+                  [label]="'Étape ' + (i + 1)"
+                  [max]="stepMax"
+                  [multiline]="true"
+                  [value]="step"
+                  [issues]="issuesAt(issues(), 'missionSteps')"
+                  (changed)="setStep(i, $event)"
+                />
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'Retirer l’étape ' + (i + 1)"
+                  (click)="removeStep(i)"
+                >
+                  ✕
+                </button>
+              </li>
+            }
+          </ol>
+          <button
+            type="button"
+            class="chip-add"
+            [disabled]="form().missionSteps.length >= stepsMax"
+            (click)="addStep()"
+          >
+            + Ajouter une étape
+          </button>
+        </section>
+      }
+      @case ('technos') {
+        <section class="panel" role="tabpanel" id="panel-technos" aria-labelledby="tab-technos">
+          <h3 class="panel__title">{{ isProject() ? 'Technos' : 'Logiciels' }}</h3>
+          <app-tool-chips
+            [tools]="store.tools()"
+            [value]="form().tools"
+            (changed)="setTools($event)"
+          />
+        </section>
+      }
+      @case ('images') {
+        <section class="panel" role="tabpanel" id="panel-images" aria-labelledby="tab-images">
+          @if (isProject()) {
+            <fieldset class="choice">
+              <legend class="field__label">Visuel du projet</legend>
+              <label class="choice__item">
+                <input
+                  type="radio"
+                  name="w-visual"
+                  [checked]="form().visual === 'logo'"
+                  (change)="setVisual('logo')"
+                />
+                <span
+                  >Logo client
+                  <small>Une référence client : son logo, sans capture de son produit.</small></span
+                >
+              </label>
+              <label class="choice__item">
+                <input
+                  type="radio"
+                  name="w-visual"
+                  [checked]="form().visual === 'cover'"
+                  (change)="setVisual('cover')"
+                />
+                <span
+                  >Couverture et visuel de présentation
+                  <small
+                    >Un projet montré : la carte en 4:3, la page avec le produit mis en
+                    scène.</small
+                  ></span
+                >
+              </label>
+            </fieldset>
+            @for (message of visualIssues(); track $index) {
+              <p class="choice__issue">{{ message }}</p>
+            }
+            @if (form().visual === 'logo') {
+              <app-image-slot
+                slot="logo"
+                [mediaId]="form().images.logo"
+                [issues]="issuesAt(issues(), 'logo')"
+                (changed)="setImage('logo', $event)"
+                (altSaved)="recheck()"
+              />
+            } @else {
+              <app-image-slot
+                slot="cover"
+                [mediaId]="form().images.cover"
+                [issues]="issuesAt(issues(), 'cover')"
+                (changed)="setImage('cover', $event)"
+                (altSaved)="recheck()"
+              />
+              <app-image-slot
+                slot="presentation"
+                [mediaId]="form().images.presentation"
+                [issues]="issuesAt(issues(), 'presentation')"
+                (changed)="setImage('presentation', $event)"
+                (altSaved)="recheck()"
+              />
+              <app-bilingual-field
+                label="Légende du visuel"
+                [optional]="true"
+                [max]="captionMax"
+                [value]="form().caption"
+                [issues]="issuesAt(issues(), 'presentationCaption')"
+                (changed)="setCaption($event)"
+              />
+            }
+          } @else {
+            <app-image-slot
+              slot="image"
+              [mediaId]="form().images.image"
+              [focal]="form().focal"
+              [issues]="issuesAt(issues(), 'image')"
+              (changed)="setImage('image', $event)"
+              (focalChanged)="setFocal($event)"
+              (altSaved)="recheck()"
+            />
+          }
+        </section>
+      }
+      @case ('liens') {
+        <section class="panel" role="tabpanel" id="panel-liens" aria-labelledby="tab-liens">
+          @for (link of links; track link.key) {
+            <div class="field">
+              <label class="field__label" [for]="'w-' + link.key"
+                >{{ link.label }} <span class="field__optional">facultatif</span></label
+              >
+              <input
+                class="field__control"
+                type="url"
+                inputmode="url"
+                [id]="'w-' + link.key"
+                [value]="form().links[link.key]"
+                [attr.aria-invalid]="issuesAt(issues(), link.key).length > 0"
+                (input)="setLink(link.key, $event)"
+              />
+            </div>
+          }
+        </section>
+      }
+      @case ('verifier') {
+        <section class="panel" role="tabpanel" id="panel-verifier" aria-labelledby="tab-verifier">
+          @if (described().length === 0) {
+            <p class="panel__ok">
+              @if (current().draft) {
+                Prête à publier : « Publier le site » la mettra en ligne.
+              } @else {
+                Aucune modification en attente.
+              }
+            </p>
+          } @else {
+            <p>À compléter avant de publier :</p>
+            <ul class="issues">
+              @for (item of described(); track $index) {
+                <li class="issues__item">
+                  <span
+                    ><strong>{{ item.field }}</strong> — {{ item.message }}</span
+                  >
+                  <button
+                    type="button"
+                    class="btn-admin btn-admin--quiet"
+                    (click)="fix(item.issue)"
+                  >
+                    Corriger
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+      @case ('historique') {
+        <section
+          class="panel"
+          role="tabpanel"
+          id="panel-historique"
+          aria-labelledby="tab-historique"
+        >
+          @if (versions(); as versions) {
+            @if (versions.length === 0) {
+              <p>Aucune version publiée depuis le back office pour l’instant.</p>
+            } @else {
+              <ol class="versions">
+                @for (version of versions; track version.id) {
+                  <li class="versions__item">
+                    <span>
+                      {{ version.publishedAt.slice(0, 10) }} à
+                      {{ version.publishedAt.slice(11, 16) }} — {{ version.record.title.fr }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn-admin btn-admin--quiet"
+                      (click)="restore(version)"
+                    >
+                      Restaurer
+                    </button>
+                  </li>
+                }
+              </ol>
+              <p class="field__hint">
+                Restaurer charge la version dans le brouillon ; le site change à la publication.
+              </p>
+            }
+          } @else {
+            <p role="status">Chargement…</p>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  <footer class="drawer__foot">
+    @if (confirmingDelete()) {
+      <div class="drawer__confirm" role="alert">
+        <p>
+          Supprimer définitivement « {{ title() }} » ?
+          @if (current().published) {
+            Elle disparaîtra du site et son historique sera effacé à la prochaine publication.
+          } @else {
+            Ce brouillon sera effacé.
+          }
+        </p>
+        <button type="button" class="btn-admin btn-admin--danger" (click)="remove()">
+          Supprimer
+        </button>
+        <button type="button" class="btn-admin" (click)="confirmingDelete.set(false)">
+          Annuler
+        </button>
+      </div>
+    } @else {
+      @if (current().draft && current().published) {
+        <button type="button" class="btn-admin" (click)="revert()">
+          Revenir à la version publiée
+        </button>
+      }
+      <button type="button" class="btn-admin btn-admin--quiet" (click)="confirmingDelete.set(true)">
+        Supprimer…
+      </button>
+      <button type="button" class="btn-admin btn-admin--primary" (click)="close()">Fermer</button>
+    }
+  </footer>
+</dialog>

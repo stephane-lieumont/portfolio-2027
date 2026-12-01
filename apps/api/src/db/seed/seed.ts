@@ -1,8 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { like, sql } from 'drizzle-orm';
 
 import { type ContentRecords, resolveContent } from '../../lib/resolve-content/resolve-content.ts';
 import type { Db } from '../open-database.ts';
-import { mediaAssets, stack, tools, works } from '../schema.ts';
+import { STORED_PAGES, seedPages } from '../pages/pages.ts';
+import { mediaAssets, pageVersions, stack, tools, workVersions, works } from '../schema.ts';
 
 export interface SeedReport {
   readonly written: number;
@@ -19,7 +20,8 @@ const differs = (columns: readonly string[]) =>
  * so one broken record leaves the database as it was. Running it twice changes
  * nothing: rows are matched on their id, and an unchanged one keeps its
  * `updated_at`, which is what the back office compares with the last build
- * (spec 03). It never deletes (ADR-0022).
+ * (spec 03). It never deletes (ADR-0022), and leaves the works alone once
+ * the back office has published one.
  */
 export function seedContent(db: Db, content: ContentRecords, now = new Date()): SeedReport {
   resolveContent(content);
@@ -29,6 +31,12 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
   let total = 0;
 
   db.transaction((tx) => {
+    // From its first publication the back office owns the works: rewriting one
+    // would undo an edit, inserting one would bring back a deleted work.
+    const ownedByTheBackOffice = tx.select().from(workVersions).limit(1).get() !== undefined;
+
+    // It owns their images too: their text alternative changes in place, and
+    // an image it no longer uses is deleted. The seed only adds missing rows.
     for (const { id, ...asset } of content.media) {
       const fields = {
         ...asset,
@@ -42,35 +50,39 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .onConflictDoUpdate({
           target: mediaAssets.id,
           set: { ...fields, updatedAt: stamp },
-          setWhere: differs([
-            'purpose',
-            'storage',
-            'key',
-            'content_type',
-            'width',
-            'height',
-            'alt',
-            'average_color',
-            'variants',
-          ]),
+          setWhere: ownedByTheBackOffice
+            ? sql`false`
+            : differs([
+                'purpose',
+                'storage',
+                'key',
+                'content_type',
+                'width',
+                'height',
+                'alt',
+                'average_color',
+                'variants',
+              ]),
         })
         .run().changes;
     }
 
+    // The back office creates tools and changes their icons in place: the seed
+    // only adds the ones missing, so it never undoes an edit.
     for (const { id, ...fields } of content.tools) {
       total += 1;
       written += tx
         .insert(tools)
         .values({ id, ...fields, ...created })
-        .onConflictDoUpdate({
-          target: tools.id,
-          set: { ...fields, updatedAt: stamp },
-          setWhere: differs(['slug', 'label', 'icon_id']),
-        })
+        .onConflictDoNothing()
         .run().changes;
     }
 
-    for (const { id, ...fields } of content.stack) {
+    // A Stack published from the back office is its own: the seed leaves it.
+    const stackOwned =
+      tx.select().from(pageVersions).where(like(pageVersions.key, 'stack-%')).limit(1).get() !==
+      undefined;
+    for (const { id, ...fields } of stackOwned ? [] : content.stack) {
       total += 1;
       written += tx
         .insert(stack)
@@ -83,10 +95,12 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .run().changes;
     }
 
-    const records = [
-      ...content.projects.map((document) => ({ kind: 'dev' as const, document })),
-      ...content.artworks.map((document) => ({ kind: 'cgi' as const, document })),
-    ];
+    const records = ownedByTheBackOffice
+      ? []
+      : [
+          ...content.projects.map((document) => ({ kind: 'dev' as const, document })),
+          ...content.artworks.map((document) => ({ kind: 'cgi' as const, document })),
+        ];
     for (const { kind, document } of records) {
       const fields = {
         kind,
@@ -117,6 +131,9 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         })
         .run().changes;
     }
+
+    written += seedPages(tx, stamp);
+    total += Object.keys(STORED_PAGES).length;
   });
 
   return { written, unchanged: total - written };

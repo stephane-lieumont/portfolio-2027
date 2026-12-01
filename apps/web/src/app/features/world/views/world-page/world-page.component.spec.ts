@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MEDIA_BASE_URL } from '@core/config/media-config/media.config';
 import { ARTWORKS, PROJECTS } from '@core/data/content/content.generated';
-import { WORLD_PAGES } from '@core/data/world-content/world-content';
+import { WORLD_PAGES } from '@core/data/content/content.generated';
 import { WorldPageComponent } from './world-page.component';
 
 function render(world: 'dev' | 'cgi'): HTMLElement {

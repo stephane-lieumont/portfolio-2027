@@ -1,0 +1,77 @@
+// Inside edit mode's `.adm`: its colours and the dialog frame come from there.
+.cropper {
+  inline-size: min(720px, calc(100vw - 32px));
+}
+
+.cropper__stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+  border-radius: 10px;
+  background: #0b0a09;
+}
+
+.cropper__frame {
+  position: relative;
+  inline-size: 78%;
+  outline: 2px solid var(--adm-accent);
+  cursor: grab;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 0 0 100vmax rgb(11 10 9 / 62%);
+    pointer-events: none;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--adm-ink);
+  }
+}
+
+.cropper__image {
+  position: absolute;
+  max-inline-size: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.cropper__failed {
+  margin: 8px 0 0;
+  color: var(--adm-danger);
+}
+
+.cropper__zoom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  margin-block-start: 12px;
+  color: var(--adm-muted);
+  font-size: 13px;
+
+  input {
+    accent-color: var(--adm-accent);
+  }
+}
+
+.cropper__help {
+  margin: 8px 0 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.cropper__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-block-start: 16px;
+}

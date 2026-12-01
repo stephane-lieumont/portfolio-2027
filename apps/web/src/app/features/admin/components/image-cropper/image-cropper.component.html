@@ -1,0 +1,65 @@
+<dialog
+  #dialog
+  class="adm-dialog cropper"
+  data-lenis-prevent
+  aria-labelledby="cropper-title"
+  (cancel)="cancel($event)"
+>
+  <header class="adm-dialog__head">
+    <h2 class="adm-dialog__title" id="cropper-title">Recadrer · {{ label() }} (4:3)</h2>
+    <button type="button" class="adm-dialog__close" aria-label="Annuler" (click)="close()">
+      ×
+    </button>
+  </header>
+
+  <div class="cropper__stage">
+    <!-- What the crop leaves out stays visible, dimmed around the frame. -->
+    <div
+      #frame
+      class="cropper__frame"
+      tabindex="0"
+      role="group"
+      aria-label="Cadrage : glisser l’image, ou flèches du clavier (Maj pour aller plus vite)"
+      [style.aspect-ratio]="ratio"
+      (pointerdown)="grab($event)"
+      (keydown)="nudge($event)"
+    >
+      <img
+        class="cropper__image"
+        alt=""
+        draggable="false"
+        [src]="src()"
+        [style.width.px]="view()?.width"
+        [style.height.px]="view()?.height"
+        [style.left.px]="view()?.left"
+        [style.top.px]="view()?.top"
+        (load)="loaded($event)"
+        (error)="failed.set(true)"
+      />
+    </div>
+  </div>
+  @if (failed()) {
+    <p class="cropper__failed" role="alert">L’image n’a pas pu être lue.</p>
+  }
+
+  <label class="cropper__zoom">
+    Zoom
+    <input type="range" min="1" max="3" step="0.01" [value]="zoom()" (input)="setZoom($event)" />
+  </label>
+  <p class="cropper__help">
+    Glisse l’image pour la cadrer, ou utilise les flèches du clavier ; le zoom resserre le cadre.
+    L’original est gardé : tu pourras recadrer plus tard.
+  </p>
+
+  <footer class="cropper__foot">
+    <button type="button" class="btn-admin" (click)="close()">Annuler</button>
+    <button
+      type="button"
+      class="btn-admin btn-admin--primary"
+      [disabled]="!view()"
+      (click)="confirm()"
+    >
+      Valider le recadrage
+    </button>
+  </footer>
+</dialog>

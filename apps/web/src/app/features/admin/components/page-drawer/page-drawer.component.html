@@ -1,0 +1,542 @@
+<dialog
+  #dialog
+  class="drawer"
+  data-lenis-prevent
+  aria-labelledby="page-drawer-title"
+  (cancel)="cancel($event)"
+>
+  <header class="drawer__head">
+    <div class="drawer__heading">
+      <p class="drawer__kind">
+        Page
+        @if (page()?.draft) {
+          · <span class="tag">brouillon</span>
+        }
+      </p>
+      <h2 class="drawer__title" id="page-drawer-title">{{ heading().title }}</h2>
+    </div>
+    <button type="button" class="drawer__close" aria-label="Fermer" (click)="close()">×</button>
+  </header>
+
+  <p class="drawer__status" role="status">
+    {{ status() }}
+    @if (unpaired()) {
+      <span class="drawer__warn">· Français et anglais requis pour publier</span>
+    }
+  </p>
+
+  <div class="drawer__tabs" role="tablist" aria-label="Sections">
+    @for (item of tabs(); track item.id) {
+      <button
+        type="button"
+        role="tab"
+        class="drawer__tab"
+        [id]="'ptab-' + item.id"
+        [attr.aria-selected]="tab() === item.id"
+        [attr.aria-controls]="'ppanel-' + item.id"
+        (click)="select(item.id)"
+      >
+        {{ item.label }}
+        @if (item.issues > 0 && item.id !== 'main') {
+          <span class="drawer__badge" [attr.aria-label]="item.issues + ' à compléter'">{{
+            item.issues
+          }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="drawer__body">
+    @switch (tab()) {
+      @case ('main') {
+        <section class="panel" role="tabpanel" id="ppanel-main" aria-labelledby="ptab-main">
+          @switch (section()) {
+            @case ('hero') {
+              <h3 class="panel__title">Technos mises en avant (en haut de page)</h3>
+              <app-tool-chips
+                [tools]="store.tools()"
+                [value]="toolIds()"
+                (changed)="setEyebrow($event)"
+              />
+              <app-bilingual-field
+                label="Poste actuel"
+                hint="Le grand mot sous ton nom, en capitales."
+                [max]="16"
+                [value]="roleWord()"
+                [issues]="issuesAt(shownIssues(), 'roleWord')"
+                (changed)="setRoleWord($event)"
+              />
+              @for (language of languages; track language) {
+                <div class="field">
+                  <span class="field__label"
+                    >Lettres en italique, couleur d’accent ({{ language.toUpperCase() }})</span
+                  >
+                  <div
+                    class="accents"
+                    role="group"
+                    [attr.aria-label]="'Lettres accentuées ' + language"
+                  >
+                    @for (letter of letters(language); track letter.index) {
+                      @if (letter.char === ' ') {
+                        <span class="accents__space"></span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="accents__letter"
+                          [attr.aria-pressed]="letter.on"
+                          (click)="toggleAccent(language, letter.index)"
+                        >
+                          {{ letter.char }}
+                        </button>
+                      }
+                    }
+                  </div>
+                </div>
+              }
+              <p class="field__hint">Clique une lettre pour l’accentuer, comme le A de LEAD.</p>
+            }
+            @case ('intro') {
+              <app-bilingual-field
+                label="Accroche (en gras)"
+                [max]="80"
+                [value]="pairAt(['lede', 'lead'])"
+                [issues]="issuesAt(shownIssues(), 'lede')"
+                (changed)="set(['lede', 'lead'], $event)"
+              />
+              <app-bilingual-field
+                label="Suite de la phrase"
+                [max]="200"
+                [multiline]="true"
+                [value]="pairAt(['lede', 'text'])"
+                (changed)="set(['lede', 'text'], $event)"
+              />
+              <app-bilingual-field
+                label="Grande phrase (elle s’éclaire au défilement)"
+                [max]="220"
+                [multiline]="true"
+                [value]="pairAt(['scrub'])"
+                [issues]="issuesAt(shownIssues(), 'scrub')"
+                (changed)="set(['scrub'], $event)"
+              />
+              <h3 class="panel__title">
+                Chiffres clés <span class="field__optional">libellé · valeur, 3 à 6</span>
+              </h3>
+              <ol class="steps" appSortable (reorder)="reorderList(['facts'], $event)">
+                @for (fact of facts(); track $index; let i = $index) {
+                  <li class="steps__item steps__item--sortable" [attr.data-index]="i">
+                    <button
+                      type="button"
+                      class="grip"
+                      data-handle
+                      [attr.aria-label]="
+                        'Déplacer le chiffre clé ' + (i + 1) + ' (flèches haut et bas)'
+                      "
+                    >
+                      ⋮⋮
+                    </button>
+                    <div class="steps__fields">
+                      <app-bilingual-field
+                        [label]="'Libellé ' + (i + 1)"
+                        [max]="24"
+                        [value]="fact.label"
+                        (changed)="set(['facts', i, 'label'], $event)"
+                      />
+                      <app-bilingual-field
+                        [label]="'Valeur ' + (i + 1)"
+                        [max]="80"
+                        [value]="fact.value"
+                        (changed)="set(['facts', i, 'value'], $event)"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      [attr.aria-label]="'Supprimer le chiffre clé ' + (i + 1)"
+                      [disabled]="facts().length <= 3"
+                      (click)="removeFrom(['facts'], i)"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                }
+              </ol>
+              <button
+                type="button"
+                class="chip-add"
+                [disabled]="facts().length >= 6"
+                (click)="addFact()"
+              >
+                + Ajouter un chiffre clé
+              </button>
+            }
+            @case ('stack') {
+              <p class="field__hint">
+                Glisse la poignée ⋮⋮ pour réordonner : l’ordre ici est l’ordre de la page. Chaque
+                outil a 2 à 6 points de maîtrise. Son icône se change d’un clic, partout où l’outil
+                apparaît, sans attendre la publication.
+              </p>
+              @if (iconFailure()) {
+                <p class="drawer__warn" role="alert">
+                  L’icône n’a pas pu être changée : vérifie ta session, puis réessaie.
+                </p>
+              }
+              <ol class="steps" appSortable (reorder)="reorderList(['entries'], $event)">
+                @for (entry of entries(); track $index; let i = $index) {
+                  <li class="stack-item" [attr.data-index]="i">
+                    <div class="stack-item__head">
+                      <button
+                        type="button"
+                        class="grip"
+                        data-handle
+                        [attr.aria-label]="'Déplacer ' + entry.name + ' (flèches haut et bas)'"
+                      >
+                        ⋮⋮
+                      </button>
+                      @if (entry.toolId; as toolId) {
+                        <button
+                          type="button"
+                          class="ico-btn"
+                          [class.ico-btn--auto]="entry.icon === null"
+                          [attr.aria-label]="
+                            'Icône de ' + entry.name + ' : ' + entry.iconTitle + '. Changer'
+                          "
+                          (click)="picking.set({ toolId, name: entry.name, icon: entry.icon })"
+                        >
+                          <span class="ico" [style.--mask]="entry.mask" aria-hidden="true"></span>
+                        </button>
+                      } @else {
+                        <span class="ico" [style.--mask]="entry.mask" aria-hidden="true"></span>
+                      }
+                      <span class="stack-item__name"
+                        ><strong>{{ entry.name }}</strong>
+                        <small>{{ entry.points.length }} point(s)</small></span
+                      >
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        [attr.aria-expanded]="open().has(i)"
+                        [attr.aria-label]="'Points de maîtrise de ' + entry.name"
+                        (click)="toggle(i)"
+                      >
+                        {{ open().has(i) ? '▾' : '▸' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        [attr.aria-label]="'Retirer ' + entry.name + ' de la stack'"
+                        (click)="removeFrom(['entries'], i)"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    @if (open().has(i)) {
+                      <ol
+                        class="steps stack-item__body"
+                        appSortable
+                        (reorder)="reorderList(['entries', i, 'points'], $event)"
+                      >
+                        @for (point of entry.points; track $index; let j = $index) {
+                          <li class="steps__item steps__item--sortable" [attr.data-index]="j">
+                            <button
+                              type="button"
+                              class="grip"
+                              data-handle
+                              [attr.aria-label]="
+                                'Déplacer le point ' + (j + 1) + ' (flèches haut et bas)'
+                              "
+                            >
+                              ⋮⋮
+                            </button>
+                            <div class="steps__fields">
+                              <app-bilingual-field
+                                [label]="'Point fort ' + (j + 1)"
+                                [max]="60"
+                                [value]="point.strongLine"
+                                (changed)="set(['entries', i, 'points', j, 'strongLine'], $event)"
+                              />
+                              <app-bilingual-field
+                                [label]="'Détail ' + (j + 1)"
+                                [max]="220"
+                                [multiline]="true"
+                                [value]="point.secondLine"
+                                (changed)="set(['entries', i, 'points', j, 'secondLine'], $event)"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              class="icon-btn"
+                              [attr.aria-label]="'Supprimer le point ' + (j + 1)"
+                              [disabled]="entry.points.length <= 2"
+                              (click)="removeFrom(['entries', i, 'points'], j)"
+                            >
+                              ✕
+                            </button>
+                          </li>
+                        }
+                      </ol>
+                      @if (entry.points.length < 6) {
+                        <button type="button" class="chip-add" (click)="addPoint(i)">
+                          + Ajouter un point
+                        </button>
+                      }
+                    }
+                  </li>
+                }
+              </ol>
+              <div class="field">
+                <label class="field__label" for="stack-add">Ajouter un outil à la stack</label>
+                <select id="stack-add" class="field__control" (change)="addEntry($event)">
+                  <option value="">Choisir…</option>
+                  @for (tool of freeTools(); track tool.id) {
+                    <option [value]="tool.id">{{ tool.label }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @case ('brand') {
+              <app-bilingual-field
+                label="Ligne du header"
+                hint="En haut à gauche de chaque page, en petites capitales ; elle mène à la page Développement, et figure dans le titre des pages."
+                [max]="32"
+                [value]="pairAt(['roleLine'])"
+                [issues]="issuesAt(shownIssues(), 'roleLine')"
+                (changed)="set(['roleLine'], $event)"
+              />
+            }
+            @case ('legal') {
+              <app-bilingual-field
+                label="Titre"
+                [max]="60"
+                [value]="pairAt(['title'])"
+                [issues]="issuesAt(shownIssues(), 'title')"
+                (changed)="set(['title'], $event)"
+              />
+              <app-bilingual-field
+                label="Introduction"
+                [max]="200"
+                [multiline]="true"
+                [value]="pairAt(['lede'])"
+                [issues]="issuesAt(shownIssues(), 'lede')"
+                (changed)="set(['lede'], $event)"
+              />
+              <p class="field__hint">
+                Un lien s’écrit [texte](adresse), par exemple [le formulaire de contact](/contact).
+              </p>
+              <ol class="steps" appSortable (reorder)="reorderList(['sections'], $event)">
+                @for (section of sections(); track $index; let i = $index) {
+                  <li class="stack-item" [attr.data-index]="i">
+                    <div class="stack-item__head">
+                      <button
+                        type="button"
+                        class="grip"
+                        data-handle
+                        [attr.aria-label]="
+                          'Déplacer la section ' +
+                          (section.heading.fr || i + 1) +
+                          ' (flèches haut et bas)'
+                        "
+                      >
+                        ⋮⋮
+                      </button>
+                      <span class="stack-item__name"
+                        ><strong>{{ section.heading.fr || 'Nouvelle section' }}</strong>
+                        <small>{{ section.paragraphs.length }} paragraphe(s)</small></span
+                      >
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        [attr.aria-expanded]="open().has(i)"
+                        aria-label="Modifier la section"
+                        (click)="toggle(i)"
+                      >
+                        {{ open().has(i) ? '▾' : '▸' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        aria-label="Supprimer la section"
+                        [disabled]="sections().length <= 2"
+                        (click)="removeFrom(['sections'], i)"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    @if (open().has(i)) {
+                      <app-bilingual-field
+                        label="Titre de la section"
+                        [max]="60"
+                        [value]="section.heading"
+                        (changed)="set(['sections', i, 'heading'], $event)"
+                      />
+                      <label class="check">
+                        <input
+                          type="checkbox"
+                          [checked]="section.list"
+                          (change)="setChecked(['sections', i, 'list'], $event)"
+                        />
+                        En liste à puces (comme les crédits)
+                      </label>
+                      <ol
+                        class="steps"
+                        appSortable
+                        (reorder)="reorderList(['sections', i, 'paragraphs'], $event)"
+                      >
+                        @for (paragraph of section.paragraphs; track $index; let j = $index) {
+                          <li class="steps__item steps__item--sortable" [attr.data-index]="j">
+                            <button
+                              type="button"
+                              class="grip"
+                              data-handle
+                              [attr.aria-label]="
+                                'Déplacer le paragraphe ' + (j + 1) + ' (flèches haut et bas)'
+                              "
+                            >
+                              ⋮⋮
+                            </button>
+                            <app-bilingual-field
+                              [label]="'Paragraphe ' + (j + 1)"
+                              [max]="700"
+                              [multiline]="true"
+                              [value]="paragraph"
+                              (changed)="set(['sections', i, 'paragraphs', j], $event)"
+                            />
+                            <button
+                              type="button"
+                              class="icon-btn"
+                              [attr.aria-label]="'Supprimer le paragraphe ' + (j + 1)"
+                              [disabled]="section.paragraphs.length <= 1"
+                              (click)="removeFrom(['sections', i, 'paragraphs'], j)"
+                            >
+                              ✕
+                            </button>
+                          </li>
+                        }
+                      </ol>
+                      <button
+                        type="button"
+                        class="chip-add"
+                        (click)="addTo(['sections', i, 'paragraphs'], blankParagraph())"
+                      >
+                        + Ajouter un paragraphe
+                      </button>
+                    }
+                  </li>
+                }
+              </ol>
+              <button type="button" class="chip-add" (click)="addSection()">
+                + Ajouter une section
+              </button>
+            }
+            @case ('contact') {
+              <app-bilingual-field
+                label="Titre"
+                [max]="120"
+                [value]="pairAt(['title'])"
+                [issues]="issuesAt(shownIssues(), 'title')"
+                (changed)="set(['title'], $event)"
+              />
+              <app-bilingual-field
+                label="Introduction"
+                [max]="280"
+                [multiline]="true"
+                [value]="pairAt(['lede'])"
+                [issues]="issuesAt(shownIssues(), 'lede')"
+                (changed)="set(['lede'], $event)"
+              />
+              <app-bilingual-field
+                label="Légende du portrait"
+                [max]="60"
+                [value]="pairAt(['portraitCaption'])"
+                [issues]="issuesAt(shownIssues(), 'portraitCaption')"
+                (changed)="set(['portraitCaption'], $event)"
+              />
+              <p class="field__hint">
+                Les libellés du formulaire restent dans le code : ce sont des textes d’interface.
+              </p>
+            }
+          }
+        </section>
+      }
+      @case ('verifier') {
+        <section class="panel" role="tabpanel" id="ppanel-verifier" aria-labelledby="ptab-verifier">
+          @if (described().length === 0) {
+            <p class="panel__ok">
+              {{
+                page()?.draft
+                  ? 'Prête à publier : « Publier le site » la mettra en ligne.'
+                  : 'Aucune modification en attente.'
+              }}
+            </p>
+          } @else {
+            <p>À compléter avant de publier :</p>
+            <ul class="issues">
+              @for (item of described(); track $index) {
+                <li class="issues__item">
+                  <span
+                    ><strong>{{ item.field }}</strong> — {{ item.message }}</span
+                  >
+                  <button type="button" class="btn-admin btn-admin--quiet" (click)="select('main')">
+                    Corriger
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+      @case ('historique') {
+        <section
+          class="panel"
+          role="tabpanel"
+          id="ppanel-historique"
+          aria-labelledby="ptab-historique"
+        >
+          @if (versions(); as versions) {
+            @if (versions.length === 0) {
+              <p>Aucune version publiée depuis le back office pour l’instant.</p>
+            } @else {
+              <ol class="versions">
+                @for (version of versions; track version.id) {
+                  <li class="versions__item">
+                    <span
+                      >{{ version.publishedAt.slice(0, 10) }} à
+                      {{ version.publishedAt.slice(11, 16) }}</span
+                    >
+                    <button
+                      type="button"
+                      class="btn-admin btn-admin--quiet"
+                      (click)="restore(version)"
+                    >
+                      Restaurer
+                    </button>
+                  </li>
+                }
+              </ol>
+            }
+          } @else {
+            <p role="status">Chargement…</p>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  <footer class="drawer__foot">
+    @if (page()?.draft) {
+      <button type="button" class="btn-admin" (click)="revert()">
+        Revenir à la version publiée
+      </button>
+    }
+    <button type="button" class="btn-admin btn-admin--primary" (click)="close()">Fermer</button>
+  </footer>
+</dialog>
+
+@if (picking(); as target) {
+  <app-icon-picker
+    [name]="target.name"
+    [current]="target.icon"
+    (chosen)="pickIcon(target.toolId, $event)"
+    (imported)="pickIcon(target.toolId, { asset: $event.id })"
+    (closed)="picking.set(null)"
+  />
+}

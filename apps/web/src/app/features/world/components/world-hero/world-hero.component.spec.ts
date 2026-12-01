@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { introBase } from '@common/utils/hero-letters';
-import { WORLD_PAGES } from '@core/data/world-content/world-content';
+import { WORLD_PAGES } from '@core/data/content/content.generated';
 import { WorldHeroComponent, roleGlyphs } from './world-hero.component';
 
 function render(world: 'dev' | 'cgi'): HTMLElement {
@@ -48,7 +48,7 @@ describe('WorldHeroComponent', () => {
   // italicise nothing at all.
   it.each(['fr', 'en'] as const)('finds the same accents in the %s role words', (locale) => {
     const italic = (world: 'dev' | 'cgi') =>
-      roleGlyphs(WORLD_PAGES[world].roleWord[locale], world, locale)
+      roleGlyphs(WORLD_PAGES[world].roleWord[locale], WORLD_PAGES[world].roleAccents[locale])
         .filter((g) => g.italic)
         .map((g) => g.char)
         .join('');
@@ -64,7 +64,7 @@ describe('WorldHeroComponent', () => {
   });
 
   it('staggers the flip over letters only, a space taking no step', () => {
-    const steps = roleGlyphs('LEAD TECH', 'dev')
+    const steps = roleGlyphs('LEAD TECH', [2])
       .filter((g) => !g.space)
       .map((g) => g.step);
     expect(steps).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
