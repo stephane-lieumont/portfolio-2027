@@ -54,11 +54,19 @@
       En ligne
     </button>
   </div>
-  <span class="adm-pending">
-    @if (store.pendingCount() === 0) {
-      Tout est publié
-    } @else {
+  <!-- One slot: what is left to publish, else where the public site stands. -->
+  <span
+    class="adm-pending"
+    [class.is-failed]="store.pendingCount() === 0 && siteLine()?.failed"
+    [attr.title]="store.pendingCount() === 0 ? siteLine()?.title : null"
+    aria-live="polite"
+  >
+    @if (store.pendingCount() > 0) {
       <b>{{ store.pendingCount() }}</b> modification(s) en attente
+    } @else if (siteLine(); as line) {
+      {{ line.text }}
+    } @else {
+      Tout est publié
     }
   </span>
   <a class="adm-btn" [href]="preview().href" [attr.hreflang]="preview().locale">{{
@@ -100,16 +108,42 @@
     </button>
   </header>
 
+  @if (store.publications()?.latest; as latest) {
+    @if (latest.status === 'failed') {
+      <div class="adm-failed" role="alert">
+        <p>
+          La dernière mise en ligne a échoué : le site public n’a pas changé. Le contenu publié est
+          bien enregistré.
+        </p>
+        @if (latest.log) {
+          <details>
+            <summary>Journal de la construction</summary>
+            <pre class="adm-log">{{ latest.log }}</pre>
+          </details>
+        }
+        <button type="button" class="adm-btn" (click)="retryPublication()">
+          Relancer la mise en ligne
+        </button>
+      </div>
+    }
+  }
+
   @if (result(); as result) {
     <div role="status">
       <p>
         {{ publishedSentence(result) }}
       </p>
-      <p class="adm-hint">
-        Elles sont enregistrées comme version en ligne. La reconstruction automatique du site public
-        arrive avec l’étape « publication sur le VPS » : en attendant, le site public ne change
-        qu’au prochain déploiement.
-      </p>
+      @if (rebuilding()) {
+        <p class="adm-hint">
+          Le site public se reconstruit : il sera à jour dans une à deux minutes. L’avancement
+          s’affiche dans la barre.
+        </p>
+      } @else {
+        <p class="adm-hint">
+          Elles sont en ligne dans l’API. Aucun builder ne tourne ici : les pages du site public ne
+          changent qu’au prochain déploiement.
+        </p>
+      }
     </div>
   } @else if (confirmingDiscard()) {
     <div role="alert">

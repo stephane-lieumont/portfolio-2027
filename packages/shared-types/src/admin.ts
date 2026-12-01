@@ -356,3 +356,40 @@ export interface ToolDuplicate {
   readonly error: 'duplicate';
   readonly tool: Tool;
 }
+
+/**
+ * A rebuild of the static site after « Publier le site » (ADR-0025): queued
+ * by the publish, built by the builder on the VPS, live once its release is
+ * the one nginx serves.
+ */
+export type PublicationStatus = 'queued' | 'building' | 'live' | 'failed';
+
+export interface Publication {
+  readonly id: number;
+  readonly status: PublicationStatus;
+  readonly requestedAt: string;
+  readonly startedAt: string | null;
+  readonly finishedAt: string | null;
+  /** The end of the build's output, when it failed. */
+  readonly log: string | null;
+}
+
+/** The latest rebuild, and the last one that went live. */
+export interface PublicationsState {
+  readonly latest: Publication | null;
+  readonly lastLive: Publication | null;
+}
+
+/** What the builder reports once a build is over. */
+export const buildReportSchema = z
+  .object({
+    id: z.number().int().positive(),
+    ok: z.boolean(),
+    release: z
+      .string()
+      .regex(/^[0-9A-Za-z._-]{1,64}$/)
+      .optional(),
+    log: z.string().max(8000).optional(),
+  })
+  .strict();
+export type BuildReport = z.infer<typeof buildReportSchema>;

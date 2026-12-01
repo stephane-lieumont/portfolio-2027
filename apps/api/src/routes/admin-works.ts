@@ -33,6 +33,7 @@ import { loadReferences } from '../db/load-references.ts';
 import { listAdminMedia } from '../db/media/admin-media.ts';
 import { pruneMedia } from '../db/media/prune-media.ts';
 import { type UploadMove, altIssues, copyUploads } from '../db/media/publish-uploads.ts';
+import { requestBuild } from '../db/publications/publications.ts';
 import { pageIssues, pagesPreview, publishPage, publishedPage } from '../db/pages/pages.ts';
 import {
   mediaAssets,
@@ -438,8 +439,8 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
 
   /**
    * « Publier le site »: every complete draft goes online together, in one
-   * transaction; an incomplete one stays a draft and says why. Rebuilding the
-   * static site from the result is the publish pipeline's (ADR-0025).
+   * transaction; an incomplete one stays a draft and says why. What was published
+   * asks for a rebuild of the static site, which the builder picks up (ADR-0025).
    */
   app.post('/api/admin/publish', async (): Promise<PublishResult> => {
     const references = loadReferences(app.db);
@@ -554,6 +555,10 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         ...pruneMedia(app.db, Date.now()),
       ])
       .catch((error: unknown) => app.log.warn({ error }, 'publish: files left behind'));
+    // No builder (development, tests): the site changes at the next deploy.
+    if (app.config.BUILDER_TOKEN && published.length + publishedPages.length > 0) {
+      requestBuild(app.db, Date.now());
+    }
     return { published, blocked, publishedPages, blockedPages };
   });
 }

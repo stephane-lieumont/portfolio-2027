@@ -3,6 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-11-30
 - **Amends**: ADR-0021 (its V1.1 paragraph), ADR-0023 (where the trees live)
+- **Amended**: 2026-12-01, see « Amendment » (how the builder and the API talk, the CSP swap, the measured memory)
 
 ## Context
 
@@ -25,6 +26,24 @@ Designing the back office (spec 04 §3c) surfaced what that path costs on every 
 - The builder image holds the workspace and its dependencies: a larger image to pull on each tag, and a second place where the build must behave as in CI. The e2e suite keeps running in CI on every tag; a publish runs only the build and the prerender's own checks.
 - Content changes no longer produce an image: what is live is the volume's `current`, and GHCR holds only code releases. A rollback of content is a version restore in the back office, or repointing `current` to an earlier release.
 - ADR-0023's image no longer copies the trees; its nginx config, routing, cache and CSP rules stay as they are, read from the volume.
+
+## Amendment — 2026-12-01, as built (issue #56)
+
+Stéphane approved these refinements before the code was written (« vas y »).
+
+- **The builder asks the API; the API never calls the builder.** Every 5 s the builder posts to `/api/builder/next` and reports to `/api/builder/result`, with a token `deploy.sh` generates on the server (`BUILDER_TOKEN`, never in GitHub). The API needs neither the builder's address nor Docker. The builder listens on no port. Without the token, the routes answer 404, and nginx refuses `/api/builder/` from outside as well. A build that never reports back is marked failed after 20 minutes, so the next one can start.
+- **The CSP never lags the pages.** nginx includes `/srv/site/csp.conf`, outside the release. A swap goes in three steps:
+  1. the builder writes the merged hashes of both releases;
+  2. `current` moves in one rename;
+  3. the builder writes the new hashes alone.
+     The site container reloads its own nginx when `csp.conf` changes, and writes what it loaded to `csp.applied`. The builder waits for that before each next step. No container holds the Docker socket.
+- **A tag deploy stops the builder.** On SIGTERM the builder finishes the build in hand and then exits, so a deploy never races a swap. The site image installs the release it carries only when its version changes. A plain restart keeps a newer published release.
+- **Measured memory, not estimated:**
+  - the full build peaks at **1.64 GB**;
+  - with 1.2 GB of RAM it is killed, with or without a second CPU;
+  - with 2 GB of swap it passes: 35 s on one CPU on a Mac, 42 s end to end in Docker, a few hundred MB swapped.
+    The VPS (1 vCPU, 1.9 GB) got a 2 GB swap file with `vm.swappiness=10` the same day. The builder runs at `nice 19` with one build worker.
+- **Where no builder runs**, in development and in tests, a publish queues nothing, and the back office says the pages change at the next deploy.
 
 ## Alternatives considered
 

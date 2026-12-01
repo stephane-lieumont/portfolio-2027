@@ -61,6 +61,15 @@ const PAGE_PARTS: readonly string[] = [
 const isSection = (value: string | undefined): value is Section =>
   value !== undefined && PAGE_PARTS.includes(value);
 
+/** « à 14:32 » today, « le 01/12 » before. */
+function when(iso: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  return date.toDateString() === new Date().toDateString()
+    ? `à ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : `le ${date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`;
+}
+
 export function workTitle(work: AdminWork): string {
   const title = work.preview.title;
   return title.fr || title.en || (work.kind === 'dev' ? 'Projet sans titre' : 'Œuvre sans titre');
@@ -135,6 +144,33 @@ export class AdminChromeComponent {
       label: `Aperçu ${locale.toUpperCase()}`,
     };
   });
+  /** Where the public site stands after « Publier le site » (ADR-0025). */
+  protected readonly siteLine = computed(() => {
+    const latest = this.store.publications()?.latest;
+    switch (latest?.status) {
+      case 'queued':
+      case 'building':
+        return { text: 'Mise en ligne…', title: 'Le site public se reconstruit', failed: false };
+      case 'live':
+        return {
+          text: 'Tout est en ligne',
+          title: `Site public à jour ${when(latest.finishedAt)}`,
+          failed: false,
+        };
+      case 'failed':
+        return {
+          text: 'Mise en ligne échouée',
+          title: 'Le site public n’a pas changé : détails dans « Publier le site »',
+          failed: true,
+        };
+      default:
+        return null;
+    }
+  });
+  protected readonly rebuilding = computed(() => {
+    const status = this.store.publications()?.latest?.status;
+    return status === 'queued' || status === 'building';
+  });
   protected readonly pendingRows = computed(() =>
     this.store.pending().map((work) => ({
       work,
@@ -164,6 +200,7 @@ export class AdminChromeComponent {
 
   constructor() {
     void this.store.load();
+    void this.store.refreshPublications();
     const content = inject(ContentStore);
     content.showDrafts(this.store.content);
     inject(DestroyRef).onDestroy(() => content.showDrafts(null));
@@ -277,6 +314,10 @@ export class AdminChromeComponent {
     } finally {
       this.publishing.set(false);
     }
+  }
+
+  protected async retryPublication(): Promise<void> {
+    await this.store.retryPublication();
   }
 
   protected async discardAll(): Promise<void> {

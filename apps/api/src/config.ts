@@ -31,6 +31,11 @@ const envSchema = z.object({
     .regex(/^[A-Z2-7]*$/, 'base32, upper case, no padding')
     .default(''),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  /**
+   * Shared with the builder on the VPS (ADR-0025), generated there by
+   * deploy.sh. Empty: no builder, its routes answer 404.
+   */
+  BUILDER_TOKEN: z.union([z.literal(''), z.string().min(32)]).default(''),
 
   /** Development defaults point at Mailpit (infra/docker-compose.yml); see ADR-0020. */
   SMTP_HOST: z.string().default('localhost'),

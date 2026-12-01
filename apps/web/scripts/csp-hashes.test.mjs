@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 
-import { cspInlineScriptsConf, inlineScriptHashes } from './csp-hashes.mjs';
+import { cspInlineScriptsConf, inlineScriptHashes, mergeCspConfs } from './csp-hashes.mjs';
 
 const hash = (source) => `'sha256-${createHash('sha256').update(source, 'utf8').digest('base64')}'`;
 const page = (head, body = '') =>
@@ -55,5 +55,23 @@ describe('the nginx include', () => {
     assert.ok(!without.includes('unsafe-hashes'));
     const withHandler = cspInlineScriptsConf([{ scripts: [], handlers: ["'sha256-h'"] }]);
     assert.ok(withHandler.includes(`default "'unsafe-hashes' 'sha256-h'";`));
+  });
+});
+
+describe('two includes merged while releases swap', () => {
+  it('allow what either release runs, handlers included', () => {
+    const before = cspInlineScriptsConf([{ scripts: ["'sha256-a'"], handlers: [] }]);
+    const after = cspInlineScriptsConf([{ scripts: ["'sha256-b'"], handlers: ["'sha256-h'"] }]);
+    const merged = /default "([^"]*)"/.exec(mergeCspConfs(before, after))[1].split(' ');
+    assert.deepEqual(
+      new Set(merged),
+      new Set(["'sha256-a'", "'sha256-b'", "'sha256-h'", "'unsafe-hashes'"]),
+    );
+    assert.match(mergeCspConfs(before, after), /^map \$host \$csp_inline_scripts \{$/m);
+  });
+
+  it('start from nothing when there is no release yet', () => {
+    const only = cspInlineScriptsConf([{ scripts: ["'sha256-a'"], handlers: [] }]);
+    assert.match(mergeCspConfs('', only), /default "'sha256-a'";/);
   });
 });

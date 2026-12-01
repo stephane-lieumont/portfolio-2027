@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import type {
   AdminContent,
   AdminMedia,
@@ -10,6 +10,7 @@ import type {
   PageKey,
   PageVersion,
   PagesPreview,
+  PublicationsState,
   PublishResult,
   ToolChange,
   ToolDuplicate,
@@ -66,6 +67,13 @@ export class AdminContentStore {
   readonly view = signal<AdminView>('draft');
   readonly saveState = signal<Readonly<Record<string, SaveState>>>({});
   private readonly saving = new Map<string, Promise<SaveState>>();
+  /** The static site's rebuilds (ADR-0025): null until read, or where no builder runs. */
+  readonly publications = signal<PublicationsState | null>(null);
+  private publicationsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.publicationsTimer));
+  }
 
   readonly pending = computed(() => this.works().filter((work) => work.draft !== null));
   readonly pendingPages = computed(() => this.pages().filter((page) => page.draft !== null));
@@ -329,8 +337,34 @@ export class AdminContentStore {
     const result = await firstValueFrom(
       this.http.post<PublishResult>(`${this.api}/admin/publish`, null, this.writing()),
     );
-    await this.load();
+    await Promise.all([this.load(), this.refreshPublications()]);
     return result;
+  }
+
+  /** « Relancer » after a failed rebuild: what was published is already online in the API. */
+  async retryPublication(): Promise<void> {
+    this.publications.set(
+      await firstValueFrom(
+        this.http.post<PublicationsState>(`${this.api}/admin/publications`, null, this.writing()),
+      ),
+    );
+    await this.refreshPublications();
+  }
+
+  /** Reads the rebuild's state, again every few seconds while one is under way. */
+  async refreshPublications(): Promise<void> {
+    clearTimeout(this.publicationsTimer);
+    try {
+      this.publications.set(
+        await firstValueFrom(this.http.get<PublicationsState>(`${this.api}/admin/publications`)),
+      );
+    } catch {
+      return;
+    }
+    const status = this.publications()?.latest?.status;
+    if (status === 'queued' || status === 'building') {
+      this.publicationsTimer = setTimeout(() => void this.refreshPublications(), 4_000);
+    }
   }
 
   /**

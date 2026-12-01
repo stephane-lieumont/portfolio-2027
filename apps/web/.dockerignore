@@ -1,6 +1,7 @@
 # The image takes the build output and the nginx config, nothing else.
 *
 !nginx/nginx.conf
+!nginx/site-start.sh
 !dist/web/nginx/csp-inline-scripts.conf
 !dist/web/browser
 # The back-office prototype is local only; the client shells stay: nginx serves them for /admin.
