@@ -235,3 +235,11 @@ export const artworkRecordSchema = artworkSchema.extend({
   software: z.array(z.uuid()).min(1),
 });
 export type ArtworkRecord = z.infer<typeof artworkRecordSchema>;
+
+/**
+ * When each published work last changed, by id: the sitemap dates a page by
+ * what it shows rather than by the build (Stéphane, 2026-11-15).
+ */
+export interface WorkUpdates {
+  readonly works: Readonly<Record<string, string>>;
+}

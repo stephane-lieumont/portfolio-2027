@@ -539,9 +539,10 @@ describe('what a page tells search engines and shares', () => {
 describe('the sitemap', () => {
   const entries = INDEXABLE.map(({ url, ref }) => ({
     loc: url,
+    lastmod: '2026-11-15',
     alternates: Object.entries(alternatesOf(ref)).map(([hreflang, href]) => ({ hreflang, href })),
   }));
-  const valid = sitemapXml(entries, '2026-11-15');
+  const valid = sitemapXml(entries);
 
   it('passes when it lists every indexable page of both trees with its alternates', () => {
     assert.deepEqual(checkSitemap(valid), []);
@@ -552,13 +553,13 @@ describe('the sitemap', () => {
   const caught = (name, xml) =>
     it(`fails ${name}`, () => assert.notDeepEqual(checkSitemap(xml), []));
 
-  caught('when a page is missing', sitemapXml(entries.slice(1), '2026-11-15'));
+  caught('when a page is missing', sitemapXml(entries.slice(1)));
   caught(
     'when it lists the 404',
-    sitemapXml(
-      [...entries, { loc: 'https://stephane-lieumont.fr/404', alternates: [] }],
-      '2026-11-15',
-    ),
+    sitemapXml([
+      ...entries,
+      { loc: 'https://stephane-lieumont.fr/404', lastmod: '2026-11-15', alternates: [] },
+    ]),
   );
   caught(
     'when an entry loses its English alternate',
@@ -568,10 +569,12 @@ describe('the sitemap', () => {
           ? { ...entry, alternates: entry.alternates.filter((a) => a.hreflang !== 'en') }
           : entry,
       ),
-      '2026-11-15',
     ),
   );
-  caught('without a date', sitemapXml(entries, ''));
+  caught(
+    'when a page has no date',
+    sitemapXml(entries.map((entry, i) => (i === 0 ? { ...entry, lastmod: '' } : entry))),
+  );
   caught('when it is not XML', valid.replace('</urlset>', ''));
 });
 

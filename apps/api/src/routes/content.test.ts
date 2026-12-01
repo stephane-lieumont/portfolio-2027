@@ -1,4 +1,9 @@
-import type { Artwork, Project, PublicationStatus } from '@portfolio/shared-types/project';
+import type {
+  Artwork,
+  Project,
+  PublicationStatus,
+  WorkUpdates,
+} from '@portfolio/shared-types/project';
 import type { StackEntry } from '@portfolio/shared-types/stack';
 import type { Tool } from '@portfolio/shared-types/tool';
 import { eq } from 'drizzle-orm';
@@ -76,6 +81,18 @@ describe('GET /api/projects', () => {
 
   it('tells caches to ask again, so a build right after a publish reads it', async () => {
     assert.equal((await get('/api/projects')).headers['cache-control'], 'no-cache');
+  });
+
+  it('dates every visible published work, drafts left out, for the sitemap', async () => {
+    setStatus('linxea', 'draft');
+    const { works: dated } = (await get('/api/updates')).json<WorkUpdates>();
+    const projects = (await get('/api/projects')).json<Project[]>();
+    const artworks = (await get('/api/artworks')).json<Artwork[]>();
+    assert.deepEqual(
+      Object.keys(dated).sort(),
+      [...projects, ...artworks].map((work) => work.id).sort(),
+    );
+    assert.ok(Object.values(dated).every((date) => !Number.isNaN(Date.parse(date))));
   });
 
   it('leaves drafts out', async () => {
