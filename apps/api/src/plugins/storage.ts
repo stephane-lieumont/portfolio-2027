@@ -25,7 +25,8 @@ declare module 'fastify' {
 
 /**
  * Readable by anyone, writable by nobody but the API (CLAUDE.md), the private
- * prefixes excepted: an explicit Deny wins over the Allow.
+ * prefixes excepted: an explicit Deny wins over the Allow. Production sets the
+ * same policy from Infra_vps-ovh `portfolio-2027/minio-setup.sh`: change both.
  */
 export function publicReadPolicy(bucket: string): string {
   return JSON.stringify({
@@ -97,13 +98,13 @@ async function storagePlugin(app: FastifyInstance): Promise<void> {
     secretKey: config.MINIO_SECRET_KEY,
   });
 
+  // The API's MinIO user reads and writes objects, nothing more: the bucket
+  // and its policy are set up beside it (Infra_vps-ovh `minio-setup.sh` in
+  // production, `media:mock` on `pnpm infra:up` locally).
   const bucket = config.MINIO_BUCKET;
   if (!(await client.bucketExists(bucket))) {
-    await client.makeBucket(bucket);
+    throw new Error(`bucket ${bucket} missing: set MinIO up first (pnpm infra:up locally)`);
   }
-  // Set on every start, so the private prefixes stay private whoever set the
-  // bucket up and however.
-  await client.setBucketPolicy(bucket, publicReadPolicy(bucket));
 
   app.decorate('storage', minioStorage(client, bucket));
 }

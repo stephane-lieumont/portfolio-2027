@@ -91,7 +91,13 @@ previews. `POST /api/admin/media` takes the file as the body, reads its real
 type from its bytes, caps it (15 MB, 40 MP, SVG 100 KB), re-encodes it (no
 metadata), derives the WebP variants and lands it under `pending/`, which the
 bucket policy (set by the API on every start) denies to visitors; the admin
-reads it through `/api/admin/media/pending/…`. Publishing moves a work's
+reads it through `/api/admin/media/pending/…`. The API's MinIO user only
+reads, writes and deletes objects: it neither creates the bucket nor sets its
+policy (Infra_vps-ovh PR #11's `deploy.sh` does, with root, before every
+deployment; `pnpm infra:up` locally through `media:mock`). The deploy
+workflow then checks that `/medias` carries a sandboxing CSP and nosniff,
+no `includeSubDomains`, and 404s `pending/` and `originals/`: **Infra #11
+must be deployed before the first V1.1 tag**. Publishing moves a work's
 pending images to public keys (`projects/<slug>-<id8>.jpg`…) and asks for every
 image's text alternative in both languages, which changes in place like a
 tool's name. Each publication then deletes every bucket image nothing uses any more (no

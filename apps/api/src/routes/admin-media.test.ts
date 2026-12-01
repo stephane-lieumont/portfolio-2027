@@ -157,6 +157,11 @@ describe('an upload', () => {
     assert.equal(stranger.statusCode, 401);
     const missing = await as({ method: 'GET', url: '/api/admin/media/pending/../x.jpg' });
     assert.equal(missing.statusCode, 404);
+    // Moved on publication, or never there: a plain 404, not an image header over an error.
+    storage.objects.delete(`pending/${render.id}.jpg`);
+    const gone = await as({ method: 'GET', url: render.src });
+    assert.equal(gone.statusCode, 404);
+    assert.match(String(gone.headers['content-type']), /json/);
   });
 
   it('judges the file by its bytes, its size and its pixels, not by what it claims', async () => {

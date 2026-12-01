@@ -191,3 +191,18 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$HOST" "site $TAG"
+
+      # Set in Infra_vps-ovh: nginx serves /medias with a sandboxing CSP and
+      # never serves a draft's uploads or the kept originals, and the bucket
+      # denies them too. A missing file is enough to read the headers.
+      - name: Media are served safely
+        run: |
+          site=https://stephane-lieumont.fr
+          headers=$(curl -sS -o /dev/null -D - "$site/medias/deploy-check.svg" | tr -d '\r')
+          echo "$headers" | grep -qi '^content-security-policy:.*sandbox' || { echo "::error::/medias is served without a sandboxing CSP"; exit 1; }
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff' || { echo "::error::/medias is served without nosniff"; exit 1; }
+          if echo "$headers" | grep -qi 'includeSubDomains'; then echo "::error::/medias sends HSTS with includeSubDomains"; exit 1; fi
+          for prefix in pending originals; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "$site/medias/$prefix/deploy-check.jpg")
+            [ "$code" = 404 ] || { echo "::error::/medias/$prefix/ answers $code"; exit 1; }
+          done

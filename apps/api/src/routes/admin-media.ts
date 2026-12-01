@@ -168,23 +168,26 @@ export default async function adminMediaRoutes(app: FastifyInstance): Promise<vo
     return adminMediaOf(updated);
   });
 
+  // Read first: a file already gone answers 404, not an image header over an error.
   const sendFile = async (reply: FastifyReply, key: string) => {
+    let body: Buffer;
+    try {
+      body = await app.storage.get(key);
+    } catch {
+      return reply.code(404).send({ error: 'not-found' });
+    }
     const extension = key.slice(key.lastIndexOf('.') + 1);
     // An SVG opened on its own runs nothing, sanitized or not.
     return reply
       .header('Content-Type', TYPE_OF[extension] ?? 'application/octet-stream')
       .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-      .send(await app.storage.get(key));
+      .send(body);
   };
 
   app.get('/api/admin/media/pending/:file', async (request, reply) => {
     const params = pendingParamsSchema.safeParse(request.params);
     if (!params.success) return reply.code(404).send({ error: 'not-found' });
-    try {
-      return await sendFile(reply, `pending/${params.data.file}`);
-    } catch {
-      return reply.code(404).send({ error: 'not-found' });
-    }
+    return sendFile(reply, `pending/${params.data.file}`);
   });
 
   app.get('/api/admin/media/:id/original', async (request, reply) => {
