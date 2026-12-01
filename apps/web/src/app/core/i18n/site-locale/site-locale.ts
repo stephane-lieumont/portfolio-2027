@@ -28,7 +28,13 @@ export type PageKey =
 export interface PageRef {
   readonly page: PageKey;
   readonly id?: string;
+  /** The back office's page: it switches language on the same page (ADR-0026). */
+  readonly section?: AdminSection;
 }
+
+export type AdminSection = 'dev' | 'cgi' | 'contact' | 'legal';
+
+const ADMIN_SECTIONS: readonly AdminSection[] = ['dev', 'cgi', 'contact', 'legal'];
 
 /** The sections' paths in this build's tree, as the router sees them. */
 export const PATHS = {
@@ -47,7 +53,7 @@ export function treePrefix(locale: SiteLocale): string {
  * A page's path inside a tree, base excluded. The 404 has no counterpart of
  * its own: from it, the other tree opens on its first page.
  */
-export function pagePath({ page, id }: PageRef, locale: SiteLocale): string {
+export function pagePath({ page, id, section }: PageRef, locale: SiteLocale): string {
   switch (page) {
     case 'project':
       return `/${SECTIONS.dev[locale]}/${PROJECTS.find((p) => p.id === id)?.slug[locale] ?? ''}`;
@@ -61,7 +67,7 @@ export function pagePath({ page, id }: PageRef, locale: SiteLocale): string {
       return `/${SECTIONS.legal[locale]}`;
     // The back office has the same address in both trees (ADR-0026).
     case 'admin':
-      return '/admin';
+      return section ? `/admin/${SECTIONS[section][locale]}` : '/admin';
     default:
       return `/${SECTIONS.dev[locale]}`;
   }
@@ -85,7 +91,10 @@ export function pageAt(path: string, locale: SiteLocale): PageRef {
     return slug ? pageRef('piece', slug, locale) : { page: 'cgi' };
   if (first === SECTIONS.contact[locale] && !slug) return { page: 'contact' };
   if (first === SECTIONS.legal[locale] && !slug) return { page: 'legal' };
-  if (first === 'admin') return { page: 'admin' };
+  if (first === 'admin') {
+    const section = ADMIN_SECTIONS.find((key) => SECTIONS[key][locale] === slug);
+    return section ? { page: 'admin', section } : { page: 'admin' };
+  }
   return { page: 'not-found' };
 }
 

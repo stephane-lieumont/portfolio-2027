@@ -68,6 +68,14 @@ describe('site addresses', () => {
     }
   });
 
+  it('switches the back office’s language on the same page', () => {
+    expect(pageAt('/admin/developpeur', 'fr')).toEqual({ page: 'admin', section: 'dev' });
+    expect(pageHref(pageAt('/admin/developpeur', 'fr'), 'en')).toBe('/en/admin/developer');
+    expect(pageHref(pageAt('/admin/3d-art/some-piece', 'en'), 'fr')).toBe('/admin/graphisme-3d');
+    expect(pageHref(pageAt('/admin/mentions-legales', 'fr'), 'en')).toBe('/en/admin/legal-notice');
+    expect(pageHref(pageAt('/admin', 'en'), 'fr')).toBe('/admin');
+  });
+
   it('does not read one tree’s sections in the other', () => {
     expect(pageAt('/developpeur', 'en')).toEqual({ page: 'not-found' });
     expect(pageAt('/3d-art', 'fr')).toEqual({ page: 'not-found' });

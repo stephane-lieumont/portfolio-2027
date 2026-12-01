@@ -105,6 +105,14 @@ describe('AdminChromeComponent', () => {
     );
   });
 
+  it('offers the same page in English, the other tree, as a plain link', () => {
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('.adm-bar a')].find((a) =>
+      a.textContent?.includes('Aperçu EN'),
+    );
+    expect(link?.getAttribute('href')).toBe('/en/developer');
+    expect(link?.getAttribute('hreflang')).toBe('en');
+  });
+
   it('opens the drawer of a work clicked in the page instead of following its link', async () => {
     await settle(50);
     host.querySelector<HTMLAnchorElement>('[data-work] a')!.click();
