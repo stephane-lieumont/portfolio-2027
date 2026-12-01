@@ -64,6 +64,9 @@
     @if (store.pendingCount() > 0) {
       <b>{{ store.pendingCount() }}</b> modification(s) en attente
     } @else if (siteLine(); as line) {
+      @if ('busy' in line) {
+        <span class="adm-spinner" aria-hidden="true"></span>
+      }
       {{ line.text }}
     } @else {
       Tout est publié
