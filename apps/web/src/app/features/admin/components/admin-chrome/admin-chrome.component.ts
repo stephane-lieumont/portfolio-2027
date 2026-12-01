@@ -161,7 +161,12 @@ export class AdminChromeComponent {
     switch (latest?.status) {
       case 'queued':
       case 'building':
-        return { text: 'Mise en ligne…', title: 'Le site public se reconstruit', failed: false };
+        return {
+          text: 'Mise en ligne…',
+          title: 'Le site public se reconstruit',
+          failed: false,
+          busy: true,
+        };
       case 'live':
         return {
           text: 'Tout est en ligne',

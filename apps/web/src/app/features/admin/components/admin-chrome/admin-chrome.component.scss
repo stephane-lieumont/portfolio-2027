@@ -264,6 +264,29 @@
     margin-block-start: 16px;
   }
 
+  // The rebuild under way (ADR-0025): the text says it, this shows it moves.
+  .adm-spinner {
+    display: inline-block;
+    inline-size: 10px;
+    block-size: 10px;
+    margin-inline-end: 6px;
+    border: 2px solid var(--adm-accent);
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    vertical-align: -1px;
+    animation: adm-spin 0.8s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  @keyframes adm-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
   .adm-failed {
     display: grid;
     gap: 8px;

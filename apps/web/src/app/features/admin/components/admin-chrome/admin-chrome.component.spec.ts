@@ -181,6 +181,7 @@ describe('AdminChromeComponent', () => {
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(host.querySelector('.adm-pending')?.textContent).toContain('Mise en ligne…');
+      expect(host.querySelector('.adm-pending .adm-spinner')).not.toBeNull();
 
       await vi.advanceTimersByTimeAsync(4_000);
       http.expectOne('/api/admin/publications').flush({
@@ -192,6 +193,7 @@ describe('AdminChromeComponent', () => {
       fixture.detectChanges();
       const slot = host.querySelector('.adm-pending');
       expect(slot?.textContent).toContain('Tout est en ligne');
+      expect(slot?.querySelector('.adm-spinner')).toBeNull();
       expect(slot?.getAttribute('title')).toMatch(/Site public à jour à \d\d:\d\d/);
       await vi.advanceTimersByTimeAsync(10_000);
       http.expectNone('/api/admin/publications');
