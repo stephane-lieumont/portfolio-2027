@@ -1,5 +1,6 @@
 import {
   type ToolDuplicate,
+  type ToolInput,
   type ToolUsage,
   toolChangeSchema,
   toolInputSchema,
@@ -25,14 +26,26 @@ const sameName = (a: string, b: string) => {
   return plain(a) === plain(b);
 };
 
-/** The `mark` asset a catalog icon is drawn from, created the first time a tool takes it. */
+/**
+ * The `mark` asset a tool's icon is drawn from: an imported one as it is, a
+ * catalog one created the first time a tool takes it. Undefined for an
+ * imported mark that does not exist.
+ */
 function markOf(
   db: Pick<Db, 'select' | 'insert'>,
-  slug: string | null,
+  choice: ToolInput['icon'],
   now: string,
-): string | null {
-  if (slug === null) return null;
-  const icon = ICON_CATALOG.find((candidate) => candidate.slug === slug);
+): string | null | undefined {
+  if (choice === null) return null;
+  if (typeof choice === 'object') {
+    const imported = db
+      .select({ id: mediaAssets.id, purpose: mediaAssets.purpose })
+      .from(mediaAssets)
+      .where(eq(mediaAssets.id, choice.asset))
+      .get();
+    return imported?.purpose === 'mark' ? imported.id : undefined;
+  }
+  const icon = ICON_CATALOG.find((candidate) => candidate.slug === choice);
   if (!icon) return null;
   const existing = db
     .select({ id: mediaAssets.id })
@@ -97,11 +110,15 @@ export default async function adminToolRoutes(app: FastifyInstance): Promise<voi
 
     const id = randomUUID();
     const now = new Date().toISOString();
-    app.db.transaction((tx) => {
+    const created = app.db.transaction((tx) => {
+      const mark = markOf(tx, icon, now);
+      if (mark === undefined) return false;
       tx.insert(tools)
-        .values({ id, slug, label, icon: markOf(tx, icon, now), createdAt: now, updatedAt: now })
+        .values({ id, slug, label, icon: mark, createdAt: now, updatedAt: now })
         .run();
+      return true;
     });
+    if (!created) return reply.code(400).send({ error: 'invalid-tool' });
     return reply.code(201).send(resolved(id));
   });
 
@@ -113,17 +130,20 @@ export default async function adminToolRoutes(app: FastifyInstance): Promise<voi
     const { id } = params.data;
     const { label, icon } = change.data;
     const now = new Date().toISOString();
-    const { changes } = app.db.transaction((tx) =>
-      tx
+    const changes = app.db.transaction((tx) => {
+      const mark = icon === undefined ? undefined : markOf(tx, icon, now);
+      if (icon !== undefined && mark === undefined) return null;
+      return tx
         .update(tools)
         .set({
           ...(label ? { label } : {}),
-          ...(icon !== undefined ? { icon: markOf(tx, icon, now) } : {}),
+          ...(mark !== undefined ? { icon: mark } : {}),
           updatedAt: now,
         })
         .where(eq(tools.id, id))
-        .run(),
-    );
+        .run().changes;
+    });
+    if (changes === null) return reply.code(400).send({ error: 'invalid-tool' });
     if (changes === 0) return reply.code(404).send({ error: 'not-found' });
     return resolved(id);
   });

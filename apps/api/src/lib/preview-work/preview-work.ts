@@ -3,7 +3,7 @@ import type { Artwork, ClientLogo, ContentImage, Project } from '@portfolio/shar
 import type { LocalizedText } from '@portfolio/shared-types/localized';
 import type { Tool } from '@portfolio/shared-types/tool';
 
-import { type References, resolveTool } from '../resolve-content/resolve-content.ts';
+import { type References, resolveTool, srcOf } from '../resolve-content/resolve-content.ts';
 
 // A draft may be incomplete (spec 04 §3c), yet the admin renders it in the
 // real page: every field falls back to an empty value of its type, and a
@@ -51,8 +51,8 @@ function image(references: References, id: unknown, purpose: MediaPurpose) {
 function logo(references: References, id: unknown): ClientLogo | undefined {
   const found = asset(references, id, 'logo');
   if (!found) return undefined;
-  const { key, width, height, variants, alt } = found;
-  return { src: key, width, height, alt, ...(variants && { variants }) };
+  const { width, height, variants, alt } = found;
+  return { src: srcOf(found), width, height, alt, ...(variants && { variants }) };
 }
 
 function date(value: unknown): string | null {

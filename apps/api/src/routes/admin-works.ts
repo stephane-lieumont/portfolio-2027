@@ -30,8 +30,17 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { loadReferences } from '../db/load-references.ts';
+import { listAdminMedia } from '../db/media/admin-media.ts';
+import { type UploadMove, altIssues, copyUploads } from '../db/media/publish-uploads.ts';
 import { pageIssues, pagesPreview, publishPage, publishedPage } from '../db/pages/pages.ts';
-import { pageDrafts, pageVersions, workDrafts, workVersions, works } from '../db/schema.ts';
+import {
+  mediaAssets,
+  pageDrafts,
+  pageVersions,
+  workDrafts,
+  workVersions,
+  works,
+} from '../db/schema.ts';
 import { previewArtwork, previewProject } from '../lib/preview-work/preview-work.ts';
 import {
   type References,
@@ -51,9 +60,13 @@ function parseRecord(kind: WorkKind, document: unknown): ProjectRecord | Artwork
   return kind === 'dev' ? projectRecordSchema.parse(document) : artworkRecordSchema.parse(document);
 }
 
-/** The schema's issues, then whether every tool and image it names exists. */
-function issuesOf(references: References, kind: WorkKind, document: unknown): WorkIssue[] {
-  const issues = publishIssues(kind, document);
+/** The schema's issues and the images' missing text, then whether every tool and image it names exists. */
+function issuesOf(
+  references: References,
+  kind: WorkKind,
+  document: Readonly<Record<string, unknown>>,
+): WorkIssue[] {
+  const issues = [...publishIssues(kind, document), ...altIssues(references, kind, document)];
   if (issues.length > 0) return issues;
   try {
     if (kind === 'dev') resolveProject(references, projectRecordSchema.parse(document));
@@ -162,6 +175,7 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         ),
       ],
       tools: [...references.tools.values()].map((tool) => resolveTool(references, tool)),
+      media: listAdminMedia(app.db),
       pages: pageKeySchema.options.map((key) => adminPage(references, key)),
       preview: pagesPreview(app.db, references, pageDraftMap()),
       live: pagesPreview(app.db, references, new Map()),
@@ -428,6 +442,18 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
    */
   app.post('/api/admin/publish', async (): Promise<PublishResult> => {
     const references = loadReferences(app.db);
+    // A publishable work's uploads leave `pending/` first, copied to their
+    // public keys: the storage cannot join the database's transaction.
+    const moves = new Map<string, UploadMove[]>();
+    for (const draft of app.db.select().from(workDrafts).all()) {
+      if (draft.deleted || issuesOf(references, draft.kind, draft.document).length > 0) continue;
+      const record = parseRecord(draft.kind, draft.document);
+      moves.set(
+        `${draft.kind}:${draft.id}`,
+        await copyUploads(app.storage, references, draft.kind, record),
+      );
+    }
+    const moved: UploadMove[] = [];
     const published: { kind: WorkKind; id: string }[] = [];
     const blocked: PublishResult['blocked'][number][] = [];
     const publishedPages: PageKey[] = [];
@@ -496,6 +522,13 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
           .values({ id: randomUUID(), kind, workId: id, document: record, publishedAt: now })
           .run();
         tx.delete(workDrafts).where(forDraft).run();
+        for (const move of moves.get(`${kind}:${id}`) ?? []) {
+          tx.update(mediaAssets)
+            .set({ key: move.to, updatedAt: now })
+            .where(eq(mediaAssets.id, move.id))
+            .run();
+          moved.push(move);
+        }
         published.push({ kind, id });
       }
       for (const draft of tx.select().from(pageDrafts).all()) {
@@ -510,6 +543,11 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
         publishedPages.push(key);
       }
     });
+    // What moved leaves `pending/`; a copy whose work stayed a draft goes.
+    const left = [...moves.values()].flat().filter((move) => !moved.includes(move));
+    await app.storage
+      .remove([...moved.flatMap((move) => move.from), ...left.flatMap((move) => move.copies)])
+      .catch((error: unknown) => app.log.warn({ error }, 'publish: pending uploads left behind'));
     return { published, blocked, publishedPages, blockedPages };
   });
 }

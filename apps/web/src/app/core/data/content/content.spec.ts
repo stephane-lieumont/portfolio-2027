@@ -5,7 +5,6 @@ import {
   type ContentImage,
   altTextSchema,
   artworkSchema,
-  confirmUploadInputSchema,
   localizedSlugSchema,
   localizedTextSchema,
   projectFieldsSchema,
@@ -282,18 +281,6 @@ describe('an alt text', () => {
   it.each(['', '   '])('is refused blank (%j) in one language only', (blank) => {
     expect(alt('Tomates photoréalistes', blank)).toBe(false);
     expect(alt(blank, 'Photorealistic tomatoes')).toBe(false);
-  });
-
-  it('is decorative by default on upload, and held to the same rule when given', () => {
-    const upload = (shape: Record<string, unknown>) =>
-      confirmUploadInputSchema.safeParse({
-        assetId: '6b7c2a0e-1f3d-4c5a-9e8b-2d4f6a8c0e11',
-        ...shape,
-      });
-    expect(upload({}).data?.alt).toEqual({ fr: '', en: '' });
-    expect(upload({ alt: { fr: 'Tomates', en: 'Tomatoes' } }).success).toBe(true);
-    expect(upload({ alt: { fr: 'Tomates', en: '' } }).success).toBe(false);
-    expect(upload({ alt: { fr: '   ', en: 'Tomatoes' } }).success).toBe(false);
   });
 
   it('is what every image carries', () => {

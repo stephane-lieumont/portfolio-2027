@@ -30,6 +30,17 @@ export const mediaAssets = sqliteTable('media_assets', {
   variants: text('variants', { mode: 'json' }).$type<number[]>(),
   /** Known once the API receives the file itself (V1.1 upload, #55). */
   byteSize: integer('byte_size'),
+  /**
+   * A cropped image's original, kept private under `originals/` so it can be
+   * cropped again, and where the crop sits in it (spec 04 §3b).
+   */
+  originalKey: text('original_key'),
+  crop: text('crop', { mode: 'json' }).$type<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

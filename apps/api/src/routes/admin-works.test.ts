@@ -26,6 +26,7 @@ import { CONTACT_PAGE, SITE_SETTINGS, WORLD_PAGES } from '../db/seed/pages.ts';
 import { seedContent } from '../db/seed/seed.ts';
 import { STACK } from '../db/seed/stack.ts';
 import { TOOLS } from '../db/seed/tools.ts';
+import { memoryStorage } from '../lib/memory-storage.ts';
 import { base32Decode, totpCode, totpStep } from '../lib/totp/totp.ts';
 import authPlugin from '../plugins/auth.ts';
 import adminSessionRoutes from './admin-session.ts';
@@ -79,6 +80,11 @@ beforeEach(async () => {
       },
       { name: 'db' },
     ),
+  );
+  await app.register(
+    fp(async (instance) => void instance.decorate('storage', memoryStorage()), {
+      name: 'storage',
+    }),
   );
   await app.register(rateLimit, { max: 1000, timeWindow: '1 minute' });
   await app.register(authPlugin);

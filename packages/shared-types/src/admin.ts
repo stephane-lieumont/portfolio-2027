@@ -14,6 +14,7 @@ import { type LegalPage, legalPageSchema } from '@portfolio/shared-types/legal';
 import { expertisePointSchema, type StackEntry } from '@portfolio/shared-types/stack';
 import { ICON_CATALOG } from '@portfolio/shared-types/icon-catalog';
 import { localized } from '@portfolio/shared-types/localized';
+import type { MediaAsset, MediaPurpose } from '@portfolio/shared-types/media';
 import { type Tool, toolSlugSchema } from '@portfolio/shared-types/tool';
 import {
   type ContactPage,
@@ -125,6 +126,8 @@ export interface AdminContent {
   readonly live: PagesPreview;
   /** Every tool, for the pickers. */
   readonly tools: readonly Tool[];
+  /** Every image, for the drawer's slots: their alt text and how they were cropped. */
+  readonly media: readonly AdminMedia[];
 }
 
 export interface WorkVersion {
@@ -239,20 +242,107 @@ export interface PageVersion {
   readonly document: Record<string, unknown>;
 }
 
+/**
+ * Where a crop sits in its original, each value a fraction of the original's
+ * width or height, so it survives the original being read at any size.
+ */
+export const cropSchema = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    width: z.number().gt(0).max(1),
+    height: z.number().gt(0).max(1),
+  })
+  .strict()
+  .refine(
+    (crop) => crop.x + crop.width <= 1.0001 && crop.y + crop.height <= 1.0001,
+    'inside the image',
+  );
+export type Crop = z.infer<typeof cropSchema>;
+
+/** The slots a work's images go into (spec 04 §3b): the cover is the one cropped, to 4:3. */
+export const uploadPurposeSchema = z.enum(['cover', 'presentation', 'render', 'logo']);
+export type UploadPurpose = z.infer<typeof uploadPurposeSchema>;
+
+export const COVER_RATIO = 4 / 3;
+
+/**
+ * What an upload may weigh (spec 04 §3c). The pixel count is checked before
+ * anything is decoded: a small file can hold a huge image.
+ */
+export const UPLOAD_LIMITS = {
+  rasterBytes: 15 * 1024 * 1024,
+  svgBytes: 100 * 1024,
+  pixels: 40_000_000,
+} as const;
+
+/** `?purpose=cover&crop=x,y,width,height`: the file itself is the request's body. */
+export const mediaUploadQuerySchema = z
+  .object({
+    purpose: uploadPurposeSchema,
+    crop: z
+      .string()
+      .max(100)
+      .transform((value) => {
+        const [x, y, width, height] = value.split(',').map(Number);
+        return { x, y, width, height };
+      })
+      .pipe(cropSchema)
+      .optional(),
+  })
+  .strict();
+
+export const recropInputSchema = z.object({ crop: cropSchema }).strict();
+
+/**
+ * An image's text alternative as it is typed: each language on its own, so
+ * one may be written before the other. Publishing asks for both.
+ */
+export const mediaChangeSchema = z
+  .object({ alt: z.object({ fr: z.string().trim().max(200), en: z.string().trim().max(200) }) })
+  .strict();
+export type MediaChange = z.infer<typeof mediaChangeSchema>;
+
+/** An image as the drawer shows it. */
+export interface AdminMedia {
+  readonly id: string;
+  readonly purpose: MediaPurpose;
+  /** Where the admin loads it from: the bucket, the site, or the admin's route while pending. */
+  readonly src: string;
+  readonly contentType: MediaAsset['contentType'];
+  readonly width: number;
+  readonly height: number;
+  readonly alt: { readonly fr: string; readonly en: string };
+  /** Not yet published: only the admin can see it. */
+  readonly pending: boolean;
+  /** Its crop in the original kept beside it; null for an image never cropped. */
+  readonly crop: Crop | null;
+}
+
+/** Why an upload was refused, for the drawer to say so. */
+export type UploadRefusal =
+  | 'unsupported-type'
+  | 'too-large'
+  | 'too-many-pixels'
+  | 'unsafe-svg'
+  | 'svg-without-size'
+  | 'crop-required';
+
 const catalogSlugSchema = z
   .string()
   .refine((slug) => ICON_CATALOG.some((icon) => icon.slug === slug), 'not in the icon catalog');
 
 /**
  * A new tool (spec 04 §3c): both labels, its slug, and an icon from the
- * catalog, or none for the default mark. Created at once, not as a draft: a
+ * catalog or imported, or none for the default mark. Created at once, not as a draft: a
  * tool shows nowhere until a work or the Stack names it.
  */
 export const toolInputSchema = z
   .object({
     slug: toolSlugSchema,
     label: localized(z.string().max(40)),
-    icon: catalogSlugSchema.nullable(),
+    /** A catalog icon by slug, an imported SVG by asset id, or null for the default mark. */
+    icon: z.union([catalogSlugSchema, z.object({ asset: z.uuid() }).strict()]).nullable(),
   })
   .strict();
 export type ToolInput = z.infer<typeof toolInputSchema>;
