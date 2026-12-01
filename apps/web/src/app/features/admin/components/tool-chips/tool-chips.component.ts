@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import type { Tool } from '@portfolio/shared-types';
 
 import { toolView } from '@core/data/tool-marks/tool-marks';
+import { ToolFormComponent } from '@features/admin/components/tool-form/tool-form.component';
 import { SortableDirective, moved } from '@features/admin/directives/sortable/sortable.directive';
+import { plainName } from '@features/admin/utils/icon-match/icon-match';
 
 /**
  * The tools a work credits, in order: picked by search, reordered by dragging
@@ -11,7 +13,7 @@ import { SortableDirective, moved } from '@features/admin/directives/sortable/so
  */
 @Component({
   selector: 'app-tool-chips',
-  imports: [SortableDirective],
+  imports: [SortableDirective, ToolFormComponent],
   template: `
     <ol
       class="chips"
@@ -32,9 +34,7 @@ import { SortableDirective, moved } from '@features/admin/directives/sortable/so
           >
             ⋮⋮
           </button>
-          @if (tool.mask) {
-            <span class="chip__mark" [style.--mask]="tool.mask" aria-hidden="true"></span>
-          }
+          <span class="chip__mark" [style.--mask]="tool.mask" aria-hidden="true"></span>
           <span class="chip__label">{{ tool.label }}</span>
           <button
             type="button"
@@ -71,13 +71,22 @@ import { SortableDirective, moved } from '@features/admin/directives/sortable/so
               {{ tool.label }}
             </button>
           </li>
-        } @empty {
-          <li class="chips__empty">
-            Aucun outil de ce nom. La création d’un outil, avec son icône, arrive avec une prochaine
-            étape.
+        }
+        @if (!exact()) {
+          <li>
+            <button
+              type="button"
+              class="chips__result chips__result--new"
+              (click)="creating.set(true)"
+            >
+              Créer « {{ query().trim() }} »
+            </button>
           </li>
         }
       </ul>
+    }
+    @if (creating()) {
+      <app-tool-form [name]="query()" (created)="created($event)" (closed)="creating.set(false)" />
     }
   `,
   styleUrl: './tool-chips.component.scss',
@@ -89,6 +98,7 @@ export class ToolChipsComponent {
   readonly changed = output<readonly string[]>();
 
   protected readonly query = signal('');
+  protected readonly creating = signal(false);
   protected readonly moved = moved;
 
   protected readonly chosen = computed(() =>
@@ -107,6 +117,12 @@ export class ToolChipsComponent {
       .slice(0, 8);
   });
 
+  /** A tool already has the name typed, chosen or not: nothing to create. */
+  protected readonly exact = computed(() => {
+    const typed = plainName(this.query());
+    return this.tools().some((tool) => plainName(toolView(tool).label) === typed);
+  });
+
   protected search(event: Event): void {
     if (event.target instanceof HTMLInputElement) this.query.set(event.target.value);
   }
@@ -120,6 +136,12 @@ export class ToolChipsComponent {
     event.preventDefault();
     const [first] = this.results();
     if (first) this.add(first.id);
+    else if (this.query().trim() && !this.exact()) this.creating.set(true);
+  }
+
+  protected created(tool: Tool): void {
+    if (this.value().includes(tool.id)) this.query.set('');
+    else this.add(tool.id);
   }
 
   protected remove(index: number): void {

@@ -95,6 +95,11 @@
   }
 }
 
+.chips__result--new {
+  border-style: solid;
+  border-color: var(--adm-accent);
+}
+
 .chips__empty {
   color: var(--adm-muted);
 }

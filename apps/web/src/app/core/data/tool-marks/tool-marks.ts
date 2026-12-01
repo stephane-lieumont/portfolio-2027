@@ -11,11 +11,14 @@ const STACK_NAMES: Readonly<Record<string, string>> = {
   dotnet: '.NET / C#',
 };
 
+/** A tool with no mark of its own shows Lucide's box (spec 04 §3b). */
+export const DEFAULT_TOOL_MARK = '/logos/other/box.svg';
+
 export interface ToolView {
   readonly slug: string;
   readonly label: string;
-  /** `url(...)` for a `--mask` custom property, or null when the tool has no mark. */
-  readonly mask: string | null;
+  /** `url(...)` for a `--mask` custom property: the tool's mark, or the default one. */
+  readonly mask: string;
 }
 
 /** A tool as a chip or a mark shows it, in this build's language. */
@@ -23,6 +26,6 @@ export function toolView(tool: Tool, names: 'registry' | 'stack' = 'registry'): 
   return {
     slug: tool.slug,
     label: (names === 'stack' ? STACK_NAMES[tool.slug] : undefined) ?? inLocale(tool.label),
-    mask: tool.icon ? `url('${tool.icon.src}')` : null,
+    mask: `url('${tool.icon?.src ?? DEFAULT_TOOL_MARK}')`,
   };
 }

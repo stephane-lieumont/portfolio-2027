@@ -73,8 +73,15 @@ every draft). API: `work_drafts`, `work_versions`, `works.visible`
 or carry unknown keys (`draftRefusals`, shared-types `admin.ts`); public
 routes serve published and visible works only. **The seed leaves the works
 alone once the back office has published one** (deploy.sh seeds on every
-deploy). **Not yet**: images and cropping (#55), creating a tool and its
-icon, the legal notice, the limits table
+deploy). **Tools** (spec 04 §3c): Enter on an unknown name in « Technos »
+opens « Nouvel outil » (both labels, slug, icon found by name, duplicate by
+slug or name offered instead); the Stack's icon button opens the catalog
+(190 marks, `shared-types/icon-catalog.ts`, files in `public/logos/`, families,
+search, « Par défaut » = Lucide box). Tools change in place, not as drafts
+(`/api/admin/tools`, POST/PATCH/usage); the seed only adds missing tools. A
+tool with no mark shows the box on the public site too. **Not yet**: « Importer
+un SVG » (needs the upload pipeline: sanitizing, bucket, `pending/`, with the
+images step), images and cropping (#55), the limits table
 (the schema maxima apply), stale-English tracking, the session-expiry replay,
 previewing a project page or an unpublished work's page, and the rebuild on
 publish (#56): until then a publication changes the database, and the

@@ -1,0 +1,79 @@
+<dialog
+  #dialog
+  class="adm-dialog tool-form"
+  data-lenis-prevent
+  aria-labelledby="tool-form-title"
+  (cancel)="cancel($event)"
+>
+  <header class="adm-dialog__head">
+    <h2 class="adm-dialog__title" id="tool-form-title">Nouvel outil</h2>
+    <button type="button" class="adm-dialog__close" aria-label="Fermer" (click)="close()">×</button>
+  </header>
+
+  <form class="tool-form__body" (submit)="submit($event)">
+    <app-bilingual-field
+      label="Nom"
+      hint="Un nom propre s’écrit pareil dans les deux langues ; « Tests unitaires » se traduit."
+      [max]="40"
+      [value]="label()"
+      (changed)="rename($event)"
+    />
+
+    <div class="tool-form__field">
+      <label class="tool-form__label" for="tool-form-slug">Identifiant</label>
+      <input
+        id="tool-form-slug"
+        class="tool-form__control"
+        autocomplete="off"
+        spellcheck="false"
+        aria-describedby="tool-form-slug-hint"
+        [value]="slug()"
+        (input)="editSlug($event)"
+      />
+      <p class="tool-form__hint" id="tool-form-slug-hint">
+        Minuscules et tirets, unique ; il ne change plus ensuite.
+      </p>
+    </div>
+
+    <div class="tool-form__field">
+      <span class="tool-form__label" id="tool-form-icon">Icône</span>
+      <button
+        type="button"
+        class="tool-form__icon"
+        aria-describedby="tool-form-icon"
+        (click)="picking.set(true)"
+      >
+        <span class="tool-form__mark" [style.--mask]="iconMask()" aria-hidden="true"></span>
+        {{ iconTitle() }} · changer
+      </button>
+    </div>
+
+    @if (existing()) {
+      <div class="tool-form__twin" role="alert">
+        <p>Un outil existe déjà sous ce nom ou cet identifiant : « {{ existingName() }} ».</p>
+        <button type="button" class="btn-admin btn-admin--primary" (click)="useExisting()">
+          Utiliser « {{ existingName() }} »
+        </button>
+      </div>
+    }
+    @if (failure(); as message) {
+      <p class="tool-form__failure" role="alert">{{ message }}</p>
+    }
+
+    <div class="adm-dialog__actions">
+      <button type="submit" class="btn-admin btn-admin--primary" [disabled]="!ready() || pending()">
+        Créer l’outil
+      </button>
+      <button type="button" class="btn-admin" (click)="close()">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+@if (picking()) {
+  <app-icon-picker
+    [name]="label().fr || name()"
+    [current]="icon()"
+    (chosen)="icon.set($event)"
+    (closed)="picking.set(false)"
+  />
+}

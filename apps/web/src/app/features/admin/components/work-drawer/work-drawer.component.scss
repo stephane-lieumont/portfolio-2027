@@ -24,8 +24,7 @@
     }
   }
 
-  .drawer__head,
-  .adm-dialog__head {
+  .drawer__head {
     display: flex;
     gap: 16px;
     align-items: flex-start;
@@ -49,8 +48,7 @@
     color: var(--adm-accent);
   }
 
-  .drawer__title,
-  .adm-dialog__title {
+  .drawer__title {
     margin: 4px 0 0;
     overflow: hidden;
     font: 600 22px / 1.2 var(--font-sans);
@@ -58,8 +56,7 @@
     text-overflow: ellipsis;
   }
 
-  .drawer__close,
-  .adm-dialog__close {
+  .drawer__close {
     flex: none;
     inline-size: 40px;
     block-size: 40px;
@@ -417,80 +414,6 @@
       opacity: 0.4;
       cursor: not-allowed;
     }
-  }
-
-  .stack-item {
-    display: grid;
-    gap: 10px;
-    padding: 10px;
-    border: 1px solid var(--adm-line);
-    border-radius: 12px;
-    background: var(--adm-panel-2);
-  }
-
-  .stack-item__head {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .stack-item__name {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    column-gap: 8px;
-    align-items: baseline;
-    min-inline-size: 0;
-
-    small {
-      color: var(--adm-muted);
-    }
-  }
-
-  .ico {
-    inline-size: 18px;
-    block-size: 18px;
-    background: currentcolor;
-    mask: var(--mask) center / contain no-repeat;
-  }
-
-  .accents {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .accents__space {
-    inline-size: 10px;
-  }
-
-  .accents__letter {
-    min-inline-size: 34px;
-    block-size: 34px;
-    border: 1px solid var(--adm-line);
-    border-radius: 999px;
-    background: var(--adm-panel-2);
-    color: var(--adm-ink);
-    font: 600 13px / 1 var(--font-sans);
-    cursor: pointer;
-
-    &[aria-pressed='true'] {
-      background: var(--adm-accent);
-      color: var(--adm-accent-ink);
-      font-family: Georgia, serif;
-      font-style: italic;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--adm-accent);
-      outline-offset: 2px;
-    }
-  }
-
-  // ---- dragging: the item follows the pointer, a gap stays where it goes ----
-  [data-handle] {
-    touch-action: none;
-    cursor: grab;
   }
 
   .is-sorting,

@@ -172,8 +172,14 @@
             @case ('stack') {
               <p class="field__hint">
                 Glisse la poignée ⋮⋮ pour réordonner : l’ordre ici est l’ordre de la page. Chaque
-                outil a 2 à 6 points de maîtrise.
+                outil a 2 à 6 points de maîtrise. Son icône se change d’un clic, partout où l’outil
+                apparaît, sans attendre la publication.
               </p>
+              @if (iconFailure()) {
+                <p class="drawer__warn" role="alert">
+                  L’icône n’a pas pu être changée : vérifie ta session, puis réessaie.
+                </p>
+              }
               <ol class="steps" appSortable (reorder)="reorderList(['entries'], $event)">
                 @for (entry of entries(); track $index; let i = $index) {
                   <li class="stack-item" [attr.data-index]="i">
@@ -186,7 +192,19 @@
                       >
                         ⋮⋮
                       </button>
-                      @if (entry.mask) {
+                      @if (entry.toolId; as toolId) {
+                        <button
+                          type="button"
+                          class="ico-btn"
+                          [class.ico-btn--auto]="entry.icon === null"
+                          [attr.aria-label]="
+                            'Icône de ' + entry.name + ' : ' + entry.iconTitle + '. Changer'
+                          "
+                          (click)="picking.set({ toolId, name: entry.name, icon: entry.icon })"
+                        >
+                          <span class="ico" [style.--mask]="entry.mask" aria-hidden="true"></span>
+                        </button>
+                      } @else {
                         <span class="ico" [style.--mask]="entry.mask" aria-hidden="true"></span>
                       }
                       <span class="stack-item__name"
@@ -512,3 +530,12 @@
     <button type="button" class="btn-admin btn-admin--primary" (click)="close()">Fermer</button>
   </footer>
 </dialog>
+
+@if (picking(); as target) {
+  <app-icon-picker
+    [name]="target.name"
+    [current]="target.icon"
+    (chosen)="pickIcon(target.toolId, $event)"
+    (closed)="picking.set(null)"
+  />
+}

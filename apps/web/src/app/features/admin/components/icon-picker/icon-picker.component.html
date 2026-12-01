@@ -1,0 +1,74 @@
+<dialog
+  #dialog
+  class="adm-dialog picker"
+  data-lenis-prevent
+  aria-labelledby="picker-title"
+  (cancel)="cancel($event)"
+>
+  <header class="adm-dialog__head">
+    <h2 class="adm-dialog__title" id="picker-title">Icône · {{ name() }}</h2>
+    <button type="button" class="adm-dialog__close" aria-label="Fermer" (click)="close()">×</button>
+  </header>
+
+  <label class="picker__label" for="picker-search">Rechercher parmi {{ total }} icônes</label>
+  <input
+    #search
+    id="picker-search"
+    class="picker__search"
+    type="search"
+    autocomplete="off"
+    (input)="type($event)"
+  />
+
+  <div class="picker__families" role="group" aria-label="Famille">
+    <button
+      type="button"
+      class="picker__family"
+      [attr.aria-pressed]="family() === null"
+      (click)="family.set(null)"
+    >
+      Toutes
+    </button>
+    @for (option of families; track option.key) {
+      <button
+        type="button"
+        class="picker__family"
+        [attr.aria-pressed]="family() === option.key"
+        (click)="family.set(option.key)"
+      >
+        {{ option.name }}
+      </button>
+    }
+  </div>
+
+  <div class="picker__grid" role="radiogroup" aria-label="Icônes">
+    <button
+      type="button"
+      role="radio"
+      class="picker__icon"
+      [attr.aria-checked]="current() === null"
+      (click)="choose(null)"
+    >
+      <span class="picker__mark" [style.--mask]="defaultMask" aria-hidden="true"></span>
+      <span class="picker__name">Par défaut</span>
+    </button>
+    @for (icon of icons(); track icon.slug) {
+      <button
+        type="button"
+        role="radio"
+        class="picker__icon"
+        [attr.aria-checked]="current() === icon.slug"
+        (click)="choose(icon.slug)"
+      >
+        <span class="picker__mark" [style.--mask]="icon.mask" aria-hidden="true"></span>
+        <span class="picker__name">{{ icon.title }}</span>
+      </button>
+    } @empty {
+      <p class="picker__none">Aucune icône pour « {{ query() }} » : garde l’icône par défaut.</p>
+    }
+  </div>
+
+  <p class="picker__help">
+    Simple Icons (CC0) et les marques du site. Une icône s’affiche dans la couleur du site.
+  </p>
+</dialog>

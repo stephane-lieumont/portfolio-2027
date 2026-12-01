@@ -94,7 +94,7 @@ describe('seedContent', () => {
     );
   });
 
-  it('rewrites a record whose content changed, and keeps its first publication date', () => {
+  it('rewrites a work whose content changed, keeps its first publication date, and never a tool', () => {
     seedContent(database.db, content, new Date('2026-11-15T10:00:00Z'));
     const [first, ...others] = PROJECTS;
     const retitled = { ...first, title: { fr: 'Nouveau titre', en: 'New title' } };
@@ -106,7 +106,9 @@ describe('seedContent', () => {
       new Date('2026-11-16T10:00:00Z'),
     );
 
-    assert.deepEqual(report, { written: 2, unchanged: total - 2 });
+    assert.deepEqual(report, { written: 1, unchanged: total - 1 });
+    const tool = database.db.select().from(tools).where(eq(tools.id, angular.id)).get();
+    assert.deepEqual(tool?.label, angular.label);
     const row = rows().find((r) => r.id === first.id);
     assert.deepEqual(projectRecordSchema.parse(row?.document).title, retitled.title);
     assert.equal(row?.updatedAt, '2026-11-16T10:00:00.000Z');

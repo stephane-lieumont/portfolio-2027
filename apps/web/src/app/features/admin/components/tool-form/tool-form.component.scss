@@ -1,0 +1,82 @@
+// Inside edit mode's `.adm`: its colours, buttons and dialog frame come from there.
+.tool-form__body {
+  display: grid;
+  gap: 16px;
+}
+
+.tool-form__field {
+  display: grid;
+  gap: 6px;
+}
+
+.tool-form__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tool-form__control {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-panel-2);
+  color: var(--adm-ink);
+  font: 14px / 1.3 var(--font-mono, monospace);
+
+  &:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 1px;
+  }
+}
+
+.tool-form__hint {
+  margin: 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.tool-form__icon {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  justify-self: start;
+  min-block-size: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-panel-2);
+  color: var(--adm-ink);
+  font: 14px / 1.2 var(--font-sans);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tool-form__mark {
+  inline-size: 22px;
+  block-size: 22px;
+  background: currentcolor;
+  mask: var(--mask) center / contain no-repeat;
+}
+
+.tool-form__twin {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--adm-accent);
+  border-radius: 10px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.tool-form__failure {
+  margin: 0;
+  color: var(--adm-danger);
+}

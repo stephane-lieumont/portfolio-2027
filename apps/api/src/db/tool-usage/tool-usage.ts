@@ -1,17 +1,8 @@
-import type { WorkKind } from '@portfolio/shared-types/project';
+import type { ToolUsage } from '@portfolio/shared-types/admin';
 import { eq, sql } from 'drizzle-orm';
 
 import type { Db } from '../open-database.ts';
 import { stack, tools, works } from '../schema.ts';
-
-export interface ToolUsage {
-  readonly works: readonly {
-    readonly id: string;
-    readonly kind: WorkKind;
-    readonly slug: string;
-  }[];
-  readonly stack: readonly { readonly id: string; readonly domain: WorkKind }[];
-}
 
 export type DeleteToolResult =
   | { readonly outcome: 'deleted' }

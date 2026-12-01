@@ -49,9 +49,7 @@
             <span class="row__tools">
               @for (tool of piece.tools; track tool.slug) {
                 <span class="tool">
-                  @if (tool.mask) {
-                    <span class="tool__icon" [style.--mask]="tool.mask"></span>
-                  }
+                  <span class="tool__icon" [style.--mask]="tool.mask"></span>
                   {{ tool.label }}
                 </span>
               }

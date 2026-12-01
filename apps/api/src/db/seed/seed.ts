@@ -59,16 +59,14 @@ export function seedContent(db: Db, content: ContentRecords, now = new Date()): 
         .run().changes;
     }
 
+    // The back office creates tools and changes their icons in place: the seed
+    // only adds the ones missing, so it never undoes an edit.
     for (const { id, ...fields } of content.tools) {
       total += 1;
       written += tx
         .insert(tools)
         .values({ id, ...fields, ...created })
-        .onConflictDoUpdate({
-          target: tools.id,
-          set: { ...fields, updatedAt: stamp },
-          setWhere: differs(['slug', 'label', 'icon_id']),
-        })
+        .onConflictDoNothing()
         .run().changes;
     }
 

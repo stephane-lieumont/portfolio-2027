@@ -8,15 +8,23 @@ import type {
   PageVersion,
   PagesPreview,
   PublishResult,
+  ToolChange,
+  ToolDuplicate,
+  ToolInput,
+  ToolUsage,
   WorkDraftInput,
   WorkVersion,
 } from '@portfolio/shared-types/admin';
-import type { Artwork, Project, WorkKind } from '@portfolio/shared-types';
+import type { Artwork, Project, Tool, WorkKind } from '@portfolio/shared-types';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '@core/config/api.config';
 import { AdminSessionService } from '@core/services/admin-session/admin-session.service';
 import { PUBLISHED_CONTENT, type SiteContent } from '@core/stores/content/content.store';
+
+/** A new tool: made, or the one that already had that name, or why neither. */
+export type ToolCreation =
+  { readonly tool: Tool; readonly existed: boolean } | { readonly failure: SaveState };
 
 /** Where a work's autosave stands, as its status line says it. */
 export type SaveState = 'saved' | 'saving' | 'conflict' | 'signed-out' | 'offline' | 'refused';
@@ -93,6 +101,8 @@ export class AdminContentStore {
       this.pages.set(content.pages);
       this.pagesPreview.set(content.preview);
       this.pagesLive.set(content.live);
+      // What a status line said was about the drafts just replaced.
+      this.saveState.set({});
       this.failed.set(false);
     } catch {
       this.failed.set(true);
@@ -129,6 +139,44 @@ export class AdminContentStore {
     } catch (error) {
       return this.setState(work.id, failureOf(error));
     }
+  }
+
+  /** A tool made at once (spec 04 §3c), or the one already named so. */
+  async createTool(input: ToolInput): Promise<ToolCreation> {
+    try {
+      const tool = await firstValueFrom(
+        this.http.post<Tool>(`${this.api}/admin/tools`, input, this.writing()),
+      );
+      this.tools.update((tools) => [...tools, tool]);
+      return { tool, existed: false };
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        const duplicate: ToolDuplicate = error.error;
+        return { tool: duplicate.tool, existed: true };
+      }
+      return { failure: failureOf(error) };
+    }
+  }
+
+  /** A tool's icon or labels, changed in place: every work and Stack showing it follows. */
+  async changeTool(id: string, change: ToolChange): Promise<SaveState> {
+    try {
+      const tool = await firstValueFrom(
+        this.http.patch<Tool>(`${this.api}/admin/tools/${id}`, change, this.writing()),
+      );
+      this.tools.update((tools) =>
+        tools.map((candidate) => (candidate.id === id ? tool : candidate)),
+      );
+      // The works' previews carry their tools resolved: fetch them with the new mark.
+      await this.load();
+      return 'saved';
+    } catch (error) {
+      return failureOf(error);
+    }
+  }
+
+  toolUsage(id: string): Promise<ToolUsage> {
+    return firstValueFrom(this.http.get<ToolUsage>(`${this.api}/admin/tools/${id}/usage`));
   }
 
   page(key: PageKey): AdminPage | undefined {

@@ -12,7 +12,9 @@ import {
 } from '@portfolio/shared-types/project';
 import { type LegalPage, legalPageSchema } from '@portfolio/shared-types/legal';
 import { expertisePointSchema, type StackEntry } from '@portfolio/shared-types/stack';
-import type { Tool } from '@portfolio/shared-types/tool';
+import { ICON_CATALOG } from '@portfolio/shared-types/icon-catalog';
+import { localized } from '@portfolio/shared-types/localized';
+import { type Tool, toolSlugSchema } from '@portfolio/shared-types/tool';
 import {
   type ContactPage,
   type SiteSettings,
@@ -235,4 +237,42 @@ export interface PageVersion {
   readonly id: string;
   readonly publishedAt: string;
   readonly document: Record<string, unknown>;
+}
+
+const catalogSlugSchema = z
+  .string()
+  .refine((slug) => ICON_CATALOG.some((icon) => icon.slug === slug), 'not in the icon catalog');
+
+/**
+ * A new tool (spec 04 §3c): both labels, its slug, and an icon from the
+ * catalog, or none for the default mark. Created at once, not as a draft: a
+ * tool shows nowhere until a work or the Stack names it.
+ */
+export const toolInputSchema = z
+  .object({
+    slug: toolSlugSchema,
+    label: localized(z.string().max(40)),
+    icon: catalogSlugSchema.nullable(),
+  })
+  .strict();
+export type ToolInput = z.infer<typeof toolInputSchema>;
+
+/** A tool's change: its labels or its icon, never its slug, which links name it by. */
+export const toolChangeSchema = toolInputSchema.omit({ slug: true }).partial().strict();
+export type ToolChange = z.infer<typeof toolChangeSchema>;
+
+/** Where a tool is used, for the tool form to say so. */
+export interface ToolUsage {
+  readonly works: readonly {
+    readonly id: string;
+    readonly kind: WorkKind;
+    readonly slug: string;
+  }[];
+  readonly stack: readonly { readonly id: string; readonly domain: WorkKind }[];
+}
+
+/** Why a new tool was refused: one with that slug or that name already exists. */
+export interface ToolDuplicate {
+  readonly error: 'duplicate';
+  readonly tool: Tool;
 }

@@ -14,10 +14,12 @@ import {
 } from '@angular/core';
 import type { PageVersion } from '@portfolio/shared-types/admin';
 
-import { toolView } from '@core/data/tool-marks/tool-marks';
+import { DEFAULT_TOOL_MARK, toolView } from '@core/data/tool-marks/tool-marks';
 import { SmoothScrollService } from '@core/services/motion/smooth-scroll/smooth-scroll.service';
 import { BilingualFieldComponent } from '@features/admin/components/bilingual-field/bilingual-field.component';
+import { IconPickerComponent } from '@features/admin/components/icon-picker/icon-picker.component';
 import { ToolChipsComponent } from '@features/admin/components/tool-chips/tool-chips.component';
+import { iconAt } from '@features/admin/utils/icon-match/icon-match';
 import {
   type Reorder,
   SortableDirective,
@@ -70,10 +72,10 @@ const STATUS: Readonly<Record<SaveState | 'waiting', string>> = {
  */
 @Component({
   selector: 'app-page-drawer',
-  imports: [BilingualFieldComponent, ToolChipsComponent, SortableDirective],
+  imports: [BilingualFieldComponent, ToolChipsComponent, IconPickerComponent, SortableDirective],
   templateUrl: './page-drawer.component.html',
   // The drawers share one sheet, unscoped under `.adm` like the chrome's.
-  styleUrl: '../work-drawer/work-drawer.component.scss',
+  styleUrls: ['../work-drawer/work-drawer.component.scss', './page-drawer.component.scss'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -143,9 +145,13 @@ export class PageDrawerComponent {
     listAt(this.doc(), ['entries']).map((entry, i) => {
       const toolId = valueAt(entry, ['tool']);
       const tool = this.store.tools().find((candidate) => candidate.id === toolId);
+      const icon = iconAt(tool?.icon?.src);
       return {
+        toolId: tool?.id ?? null,
         name: tool ? toolView(tool, 'stack').label : 'Outil inconnu',
-        mask: tool ? toolView(tool).mask : null,
+        mask: tool ? toolView(tool).mask : `url('${DEFAULT_TOOL_MARK}')`,
+        icon: icon?.slug ?? null,
+        iconTitle: icon?.title ?? (tool?.icon ? 'marque du site' : 'icône par défaut'),
         points: listAt(this.doc(), ['entries', i, 'points']).map((_, j) => ({
           strongLine: pairAt(this.doc(), ['entries', i, 'points', j, 'strongLine']),
           secondLine: pairAt(this.doc(), ['entries', i, 'points', j, 'secondLine']),
@@ -172,6 +178,11 @@ export class PageDrawerComponent {
       .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   });
   protected readonly open = signal<ReadonlySet<number>>(new Set());
+  /** The Stack entry whose tool's icon is being picked. */
+  protected readonly picking = signal<{ toolId: string; name: string; icon: string | null } | null>(
+    null,
+  );
+  protected readonly iconFailure = signal(false);
 
   protected readonly pairAt = (path: readonly (string | number)[]) => pairAt(this.doc(), path);
   protected readonly issuesAt = issuesAt;
@@ -238,6 +249,11 @@ export class PageDrawerComponent {
 
   protected addTo(path: readonly (string | number)[], item: unknown): void {
     this.set(path, [...listAt(this.doc(), path), item]);
+  }
+
+  /** A tool's icon changes in the tool itself (spec 04 §3c): every page showing it follows. */
+  protected async pickIcon(toolId: string, icon: string | null): Promise<void> {
+    this.iconFailure.set((await this.store.changeTool(toolId, { icon })) !== 'saved');
   }
 
   protected removeFrom(path: readonly (string | number)[], index: number): void {

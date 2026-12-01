@@ -1,0 +1,114 @@
+// Inside edit mode's `.adm`: its colours and the dialog frame come from there.
+.picker {
+  inline-size: min(640px, calc(100vw - 32px));
+}
+
+.picker__label {
+  display: block;
+  margin-block-end: 6px;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+
+.picker__search {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-panel-2);
+  color: var(--adm-ink);
+  font: 14px / 1.3 var(--font-sans);
+
+  &:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 1px;
+  }
+}
+
+.picker__families {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.picker__family {
+  min-block-size: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--adm-muted);
+  font: 13px / 1 var(--font-sans);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--adm-ink);
+    background: var(--adm-ink);
+    color: var(--adm-ground);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 2px;
+  }
+}
+
+.picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  max-block-size: min(46dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.picker__icon {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 10px 6px;
+  border: 1px solid var(--adm-line);
+  border-radius: 10px;
+  background: var(--adm-panel-2);
+  color: var(--adm-ink);
+  cursor: pointer;
+
+  &[aria-checked='true'] {
+    border-color: var(--adm-accent);
+    box-shadow: inset 0 0 0 1px var(--adm-accent);
+  }
+
+  &:hover {
+    border-color: rgb(243 238 232 / 35%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--adm-accent);
+    outline-offset: 2px;
+  }
+}
+
+.picker__mark {
+  inline-size: 24px;
+  block-size: 24px;
+  background: currentcolor;
+  mask: var(--mask) center / contain no-repeat;
+}
+
+.picker__name {
+  overflow: hidden;
+  max-inline-size: 100%;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker__none,
+.picker__help {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  color: var(--adm-muted);
+  font-size: 13px;
+}

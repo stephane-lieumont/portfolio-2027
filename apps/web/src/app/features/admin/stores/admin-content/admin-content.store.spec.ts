@@ -199,3 +199,54 @@ describe('AdminContentStore', () => {
     expect(store.work(online.id)?.draft?.revision).toBe(3);
   });
 });
+
+describe('AdminContentStore tools', () => {
+  const [angular] = PUBLISHED_CONTENT.tools;
+  const svelte = { ...angular!, id: '00000000-0000-4000-8000-000000000001', slug: 'svelte' };
+  const input = { slug: 'svelte', label: { fr: 'Svelte', en: 'Svelte' }, icon: 'svelte' };
+
+  it('creates a tool and adds it to the pickers', async () => {
+    const creating = store.createTool(input);
+    http.expectOne('/api/admin/tools').flush(svelte, { status: 201, statusText: 'Created' });
+    expect(await creating).toEqual({ tool: svelte, existed: false });
+    expect(store.tools()).toContainEqual(svelte);
+  });
+
+  it('answers with the tool that already has the name, or why it failed', async () => {
+    const twin = store.createTool(input);
+    http
+      .expectOne('/api/admin/tools')
+      .flush({ error: 'duplicate', tool: angular }, { status: 409, statusText: 'Conflict' });
+    expect(await twin).toEqual({ tool: angular, existed: true });
+
+    const refused = store.createTool(input);
+    http.expectOne('/api/admin/tools').flush(null, { status: 400, statusText: 'Bad' });
+    expect(await refused).toEqual({ failure: 'refused' });
+  });
+
+  it('changes a tool’s icon, then reloads the previews that show it', async () => {
+    await load([published]);
+    const changing = store.changeTool(angular!.id, { icon: null });
+    http.expectOne(`/api/admin/tools/${angular!.id}`).flush({ ...angular, icon: null });
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/admin/content').flush({
+      works: [published],
+      tools: [{ ...angular, icon: null }],
+      pages: [],
+      preview: PAGES,
+      live: PAGES,
+    });
+    expect(await changing).toBe('saved');
+    expect(store.tools()[0]?.icon).toBeNull();
+
+    const failing = store.changeTool(angular!.id, { icon: 'angular' });
+    http.expectOne(`/api/admin/tools/${angular!.id}`).flush(null, { status: 401, statusText: 'x' });
+    expect(await failing).toBe('signed-out');
+  });
+
+  it('asks where a tool is used', async () => {
+    const usage = store.toolUsage(angular!.id);
+    http.expectOne(`/api/admin/tools/${angular!.id}/usage`).flush({ works: [], stack: [] });
+    expect(await usage).toEqual({ works: [], stack: [] });
+  });
+});
