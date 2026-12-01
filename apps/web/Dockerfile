@@ -8,6 +8,9 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24
 
 ARG SITE_RELEASE=local
 ENV SITE_RELEASE=$SITE_RELEASE
+# Tells deploy.sh this image serves its pages from the site volume: an older
+# one would have them hidden by it, so it is never rolled back to with it.
+LABEL org.portfolio.site-volume="1"
 
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY --chmod=755 nginx/site-start.sh /usr/local/bin/site-start.sh

@@ -131,6 +131,18 @@ _How it works:_
   (`nginx/site-start.sh` watches `csp.conf` and writes `csp.applied`).
 - It keeps three releases and reports `live` or `failed` with the end of the
   log.
+- A new release carries the replaced release's own hashed chunks
+  (`assets.txt`), so tabs opened before a swap keep working.
+- Replaced images are pruned when a build goes live, not at publish.
+- Tool edits and alt-text edits on online images also queue a rebuild.
+- A `building` row is marked interrupted when the (single) builder asks for
+  work again.
+- The API reports `builderSeenAt`; the bar says « Mise en ligne bloquée »
+  when a request waits a minute with no builder asking.
+- `deploy.sh` asks for a rebuild after each site deploy
+  (`src/scripts/request-build.ts`). It never rolls back by itself onto a
+  pre-volume site image: the image carries the label
+  `org.portfolio.site-volume`.
 
 _The site image:_
 

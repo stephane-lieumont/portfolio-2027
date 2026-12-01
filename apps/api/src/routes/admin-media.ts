@@ -24,6 +24,7 @@ import {
   sanitizeSvg,
 } from '../lib/media-upload/media-upload.ts';
 import { bucketSrc } from '../lib/resolve-content/resolve-content.ts';
+import { siteChanged } from '../db/publications/publications.ts';
 
 const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
 
@@ -165,6 +166,8 @@ export default async function adminMediaRoutes(app: FastifyInstance): Promise<vo
       .returning()
       .get();
     if (!updated || updated.purpose === 'mark') return reply.code(404).send({ error: 'not-found' });
+    // An image already online shows its new text at once; a draft's waits for its publish.
+    if (!updated.key.startsWith('pending/')) siteChanged(app);
     return adminMediaOf(updated);
   });
 

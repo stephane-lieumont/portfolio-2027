@@ -17,6 +17,7 @@ import type { Db } from '../db/open-database.ts';
 import { mediaAssets, tools } from '../db/schema.ts';
 import { toolUsage } from '../db/tool-usage/tool-usage.ts';
 import { resolveTool } from '../lib/resolve-content/resolve-content.ts';
+import { siteChanged } from '../db/publications/publications.ts';
 
 const toolParamsSchema = z.object({ id: z.uuid() });
 
@@ -145,6 +146,8 @@ export default async function adminToolRoutes(app: FastifyInstance): Promise<voi
     });
     if (changes === null) return reply.code(400).send({ error: 'invalid-tool' });
     if (changes === 0) return reply.code(404).send({ error: 'not-found' });
+    // A tool changes in place, on every page that shows it.
+    siteChanged(app);
     return resolved(id);
   });
 

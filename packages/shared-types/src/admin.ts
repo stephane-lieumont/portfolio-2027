@@ -374,10 +374,11 @@ export interface Publication {
   readonly log: string | null;
 }
 
-/** The latest rebuild, and the last one that went live. */
+/** The latest rebuild, the last one that went live, and when the builder last asked for work. */
 export interface PublicationsState {
   readonly latest: Publication | null;
   readonly lastLive: Publication | null;
+  readonly builderSeenAt: string | null;
 }
 
 /** What the builder reports once a build is over. */

@@ -31,13 +31,18 @@ Designing the back office (spec 04 §3c) surfaced what that path costs on every 
 
 Stéphane approved these refinements before the code was written (« vas y »).
 
-- **The builder asks the API; the API never calls the builder.** Every 5 s the builder posts to `/api/builder/next` and reports to `/api/builder/result`, with a token `deploy.sh` generates on the server (`BUILDER_TOKEN`, never in GitHub). The API needs neither the builder's address nor Docker. The builder listens on no port. Without the token, the routes answer 404, and nginx refuses `/api/builder/` from outside as well. A build that never reports back is marked failed after 20 minutes, so the next one can start.
+- **The builder asks the API; the API never calls the builder.** Every 5 s the builder posts to `/api/builder/next` and reports to `/api/builder/result`, with a token `deploy.sh` generates on the server (`BUILDER_TOKEN`, never in GitHub). The API needs neither the builder's address nor Docker. The builder listens on no port. Without the token, the routes answer 404, and nginx refuses `/api/builder/` from outside as well. There is one builder, and it asks only when idle: a build still marked running when it asks again died with it (a restart, a kill), and is marked failed at once. The API remembers when the builder last asked, and the back office says « Mise en ligne bloquée » when a request has waited a minute with no builder asking.
 - **The CSP never lags the pages.** nginx includes `/srv/site/csp.conf`, outside the release. A swap goes in three steps:
   1. the builder writes the merged hashes of both releases;
   2. `current` moves in one rename;
   3. the builder writes the new hashes alone.
      The site container reloads its own nginx when `csp.conf` changes, and writes what it loaded to `csp.applied`. The builder waits for that before each next step. No container holds the Docker socket.
-- **A tag deploy stops the builder.** On SIGTERM the builder finishes the build in hand and then exits, so a deploy never races a swap. The site image installs the release it carries only when its version changes. A plain restart keeps a newer published release.
+- **A tag deploy stops the builder.** On SIGTERM the builder finishes the build in hand and then exits, within a 5-minute grace that fits the deploy job. A deploy therefore never races a swap. The site image installs the release it carries only when its version changes, so a plain restart keeps a newer published release. After a site deploy, `deploy.sh` asks for a rebuild: the tag's pages were built in CI minutes earlier, and a redeployed older tag would otherwise bring back old content. `deploy.sh` never rolls back by itself onto a site image that predates the volume. Those images serve from `/srv/site`, which the volume hides, so it stops and asks for a manual rollback.
+- **A reviewer's findings, fixed before merge:**
+  - **Old tabs keep their chunks.** A tab opened before a swap still loads its lazy chunks: a new release carries the hashed bundle files of the release it replaces, one generation back.
+  - **Images are deleted after the rebuild.** A replaced image's files go once the rebuild that drops it is live, not at publish, so the pages still online never lose an image, even when a build fails.
+  - **In-place edits rebuild too.** Editing a tool or the text alternative of an image already online asks for a rebuild, as a publish does.
+  - **The token stays out of the build.** The build runs without the builder's token in its environment, so a failure log cannot show it.
 - **Measured memory, not estimated:**
   - the full build peaks at **1.64 GB**;
   - with 1.2 GB of RAM it is killed, with or without a second CPU;

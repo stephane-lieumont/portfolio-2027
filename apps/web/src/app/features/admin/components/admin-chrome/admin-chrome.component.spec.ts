@@ -84,7 +84,9 @@ beforeEach(async () => {
   http
     .expectOne('/api/admin/content')
     .flush({ works: [ready, blocked], tools: [], pages: [], preview: null, live: null });
-  http.expectOne('/api/admin/publications').flush({ latest: null, lastLive: null });
+  http
+    .expectOne('/api/admin/publications')
+    .flush({ latest: null, lastLive: null, builderSeenAt: null });
   await settle(50);
 });
 
@@ -149,7 +151,9 @@ describe('AdminChromeComponent', () => {
     http
       .expectOne('/api/admin/content')
       .flush({ works: [blocked], tools: [], pages: [], preview: null, live: null });
-    http.expectOne('/api/admin/publications').flush({ latest: build('queued'), lastLive: null });
+    http
+      .expectOne('/api/admin/publications')
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
     await settle();
     const said = host.querySelector('.adm-dialog [role="status"]')?.textContent;
     expect(said).toContain('1 modification(s) publiée(s), 1 encore à compléter.');
@@ -166,19 +170,24 @@ describe('AdminChromeComponent', () => {
       fixture.componentInstance['store'].publications.set({
         latest: build('building'),
         lastLive: null,
+        builderSeenAt: new Date().toISOString(),
       });
       void fixture.componentInstance['store'].refreshPublications();
-      http
-        .expectOne('/api/admin/publications')
-        .flush({ latest: build('building'), lastLive: null });
+      http.expectOne('/api/admin/publications').flush({
+        latest: build('building'),
+        lastLive: null,
+        builderSeenAt: new Date().toISOString(),
+      });
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(host.querySelector('.adm-pending')?.textContent).toContain('Mise en ligne…');
 
       await vi.advanceTimersByTimeAsync(4_000);
-      http
-        .expectOne('/api/admin/publications')
-        .flush({ latest: build('live'), lastLive: build('live') });
+      http.expectOne('/api/admin/publications').flush({
+        latest: build('live'),
+        lastLive: build('live'),
+        builderSeenAt: new Date().toISOString(),
+      });
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       const slot = host.querySelector('.adm-pending');
@@ -195,6 +204,7 @@ describe('AdminChromeComponent', () => {
     fixture.componentInstance['store'].publications.set({
       latest: build('failed', 'JavaScript heap out of memory'),
       lastLive: null,
+      builderSeenAt: new Date().toISOString(),
     });
     await settle();
     // Failure shows in the bar's slot once nothing is left to publish.
@@ -211,11 +221,11 @@ describe('AdminChromeComponent', () => {
       .expectOne(
         (request) => request.method === 'POST' && request.url === '/api/admin/publications',
       )
-      .flush({ latest: build('queued'), lastLive: null });
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
     await settle();
     http
       .expectOne((request) => request.method === 'GET' && request.url === '/api/admin/publications')
-      .flush({ latest: build('queued'), lastLive: null });
+      .flush({ latest: build('queued'), lastLive: null, builderSeenAt: new Date().toISOString() });
     await settle();
     expect(host.querySelector('.adm-failed')).toBeNull();
     expect(host.querySelector('.adm-pending')?.textContent).toContain('Mise en ligne…');
@@ -263,5 +273,18 @@ describe('workTitle', () => {
   it('names a work by its French title, else its English one, else what it is', () => {
     expect(workTitle(ready)).toBe(project.title.fr);
     expect(workTitle(blocked)).toBe('Projet sans titre');
+  });
+
+  it('says a rebuild is stuck when the builder stopped asking for work', async () => {
+    fixture.componentInstance['store'].works.set([]);
+    fixture.componentInstance['store'].publications.set({
+      latest: build('queued'),
+      lastLive: null,
+      builderSeenAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    });
+    await settle();
+    const slot = host.querySelector('.adm-pending.is-failed');
+    expect(slot?.textContent).toContain('Mise en ligne bloquée');
+    expect(slot?.getAttribute('title')).toContain('builder ne répond plus');
   });
 });

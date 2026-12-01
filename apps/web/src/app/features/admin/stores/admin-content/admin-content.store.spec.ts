@@ -182,10 +182,12 @@ describe('AdminContentStore', () => {
       .expectOne('/api/admin/content')
       .flush({ works: [published], tools: [], pages: [], preview: PAGES, live: PAGES });
     // Where no builder runs, there is no rebuild to follow.
-    http.expectOne('/api/admin/publications').flush({ latest: null, lastLive: null });
+    http
+      .expectOne('/api/admin/publications')
+      .flush({ latest: null, lastLive: null, builderSeenAt: null });
     expect((await publishing).published).toHaveLength(1);
     expect(store.pending()).toHaveLength(0);
-    expect(store.publications()).toEqual({ latest: null, lastLive: null });
+    expect(store.publications()).toEqual({ latest: null, lastLive: null, builderSeenAt: null });
   });
 
   it('drops one draft, or all of them, then reloads', async () => {

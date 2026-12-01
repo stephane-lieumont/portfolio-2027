@@ -118,3 +118,57 @@ describe('the releases kept', () => {
     assert.deepEqual((await readdir(join(site, 'releases'))).sort(), ['r1', 'r3', 'r4', 'r5']);
   });
 });
+
+describe('a tab opened before a swap', () => {
+  it('still finds its lazy chunks in the new release', async () => {
+    await fakeBuild('r1', 'a');
+    await writeFile(join(site, 'releases', 'r1', 'browser', 'chunk-OLDhash1.js'), 'old');
+    // As if r1's own build had made it.
+    await writeFile(join(site, 'releases', 'r1', 'assets.txt'), 'chunk-OLDhash1.js\n');
+    await writeFile(join(site, 'releases', 'r1', 'browser', 'robots.txt'), 'old robots');
+    await activateRelease(site, 'r1', async () => {});
+
+    const dist = join(root, 'dist-r2');
+    await mkdir(join(dist, 'browser'), { recursive: true });
+    await mkdir(join(dist, 'nginx'), { recursive: true });
+    await writeFile(join(dist, 'browser', 'chunk-NEWhash2.js'), 'new');
+    await writeFile(join(dist, 'browser', 'robots.txt'), 'new robots');
+    await writeFile(join(dist, 'nginx', 'csp-inline-scripts.conf'), conf('b'));
+    await installRelease(site, dist, 'r2');
+
+    const browser = join(site, 'releases', 'r2', 'browser');
+    assert.equal(await readFile(join(browser, 'chunk-OLDhash1.js'), 'utf8'), 'old');
+    assert.equal(await readFile(join(browser, 'chunk-NEWhash2.js'), 'utf8'), 'new');
+    // Only hashed bundles carry over: everything else is the new build's.
+    assert.equal(await readFile(join(browser, 'robots.txt'), 'utf8'), 'new robots');
+  });
+});
+
+describe('pruning', () => {
+  it('removes a staging copy a killed builder left behind', async () => {
+    await fakeBuild('r1', 'a');
+    await activateRelease(site, 'r1', async () => {});
+    await mkdir(join(site, 'releases', '.r2', 'browser'), { recursive: true });
+    await pruneReleases(site);
+    assert.deepEqual(await readdir(join(site, 'releases')), ['r1']);
+  });
+});
+
+describe('chunks carried over', () => {
+  it('go back one release only, so they do not pile up', async () => {
+    const release = async (name, chunk) => {
+      const dist = join(root, `dist-${name}`);
+      await mkdir(join(dist, 'browser'), { recursive: true });
+      await mkdir(join(dist, 'nginx'), { recursive: true });
+      await writeFile(join(dist, 'browser', chunk), name);
+      await writeFile(join(dist, 'nginx', 'csp-inline-scripts.conf'), conf(name));
+      await installRelease(site, dist, name);
+      await activateRelease(site, name, async () => {});
+    };
+    await release('r1', 'chunk-AAAAAAAA.js');
+    await release('r2', 'chunk-BBBBBBBB.js');
+    await release('r3', 'chunk-CCCCCCCC.js');
+    const files = (await readdir(join(site, 'releases', 'r3', 'browser'))).sort();
+    assert.deepEqual(files, ['chunk-BBBBBBBB.js', 'chunk-CCCCCCCC.js']);
+  });
+});

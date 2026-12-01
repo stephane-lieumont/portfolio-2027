@@ -62,7 +62,9 @@ async function editMode(): Promise<void> {
   http
     .expectOne('/api/admin/content')
     .flush({ works: [], tools: [], pages: [], preview: null, live: null });
-  http.expectOne('/api/admin/publications').flush({ latest: null, lastLive: null });
+  http
+    .expectOne('/api/admin/publications')
+    .flush({ latest: null, lastLive: null, builderSeenAt: null });
   await settle();
 }
 

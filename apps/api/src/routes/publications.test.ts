@@ -11,8 +11,9 @@ import { afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { loadConfig } from '../config.ts';
 import { type OpenDatabase, openDatabase } from '../db/open-database.ts';
-import { BUILD_TIMEOUT_MS, requestBuild } from '../db/publications/publications.ts';
-import { publications } from '../db/schema.ts';
+import { requestBuild, siteChanged } from '../db/publications/publications.ts';
+import { mediaAssets, publications } from '../db/schema.ts';
+import { memoryStorage } from '../lib/memory-storage.ts';
 import { base32Decode, totpCode, totpStep } from '../lib/totp/totp.ts';
 import authPlugin from '../plugins/auth.ts';
 import adminSessionRoutes from './admin-session.ts';
@@ -27,6 +28,7 @@ let hash: string;
 let directory: string;
 let database: OpenDatabase;
 let app: FastifyInstance;
+let storage: ReturnType<typeof memoryStorage>;
 
 before(async () => {
   hash = await argon2.hash(PASSWORD, { type: argon2.argon2id });
@@ -44,6 +46,8 @@ async function start(builderToken = TOKEN) {
   app = Fastify();
   await app.register(fp(async (i) => void i.decorate('config', config), { name: 'config' }));
   await app.register(fp(async (i) => void i.decorate('db', database.db), { name: 'db' }));
+  storage = memoryStorage();
+  await app.register(fp(async (i) => void i.decorate('storage', storage), { name: 'storage' }));
   await app.register(rateLimit, { max: 1000, timeWindow: '1 minute' });
   await app.register(authPlugin);
   await app.register(adminSessionRoutes, { failureDelayMs: 0 });
@@ -101,7 +105,6 @@ describe('the builder routes', () => {
     requestBuild(database.db, Date.now());
     requestBuild(database.db, Date.now());
     const { id } = (await next()).json<{ id: number }>();
-    assert.equal((await next()).statusCode, 204);
 
     // A publish during the build waits for the next one.
     requestBuild(database.db, Date.now());
@@ -128,24 +131,60 @@ describe('the builder routes', () => {
     assert.equal((await report({ id: 99, ok: true })).statusCode, 409);
   });
 
-  it('give up on a build that never reported, so the next one can start', async () => {
+  it('mark a build interrupted once the builder asks for work again', async () => {
     requestBuild(database.db, Date.now());
     const { id } = (await next()).json<{ id: number }>();
-    database.db
-      .update(publications)
-      .set({ startedAt: Date.now() - BUILD_TIMEOUT_MS - 1 })
-      .run();
+    // The builder restarted mid-build: it is idle, so that build is dead.
     requestBuild(database.db, Date.now());
     const later = (await next()).json<{ id: number }>();
     assert.notEqual(later.id, id);
-    assert.equal(
-      database.db
-        .select()
-        .from(publications)
-        .all()
-        .find((row) => row.id === id)?.status,
-      'failed',
-    );
+    const dead = database.db
+      .select()
+      .from(publications)
+      .all()
+      .find((row) => row.id === id);
+    assert.equal(dead?.status, 'failed');
+    assert.match(dead?.log ?? '', /interrupted/);
+  });
+
+  it('want the token after “Bearer ”, not on its own', async () => {
+    const bare = await app.inject({
+      method: 'POST',
+      url: '/api/builder/next',
+      headers: { authorization: TOKEN },
+    });
+    assert.equal(bare.statusCode, 404);
+  });
+
+  it('remove a replaced image only once the site that used it is gone', async () => {
+    const now = new Date().toISOString();
+    database.db
+      .insert(mediaAssets)
+      .values({
+        id: 'old-cover',
+        purpose: 'cover',
+        storage: 'bucket',
+        key: 'projects/old.jpg',
+        contentType: 'image/jpeg',
+        width: 800,
+        height: 600,
+        alt: { fr: 'a', en: 'a' },
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    await storage.put('projects/old.jpg', Buffer.from('x'), 'image/jpeg');
+
+    requestBuild(database.db, Date.now());
+    const failed = (await next()).json<{ id: number }>();
+    await report({ id: failed.id, ok: false, log: 'boom' });
+    assert.ok(storage.objects.has('projects/old.jpg'), 'the live pages still show it');
+
+    requestBuild(database.db, Date.now());
+    const done = (await next()).json<{ id: number }>();
+    await report({ id: done.id, ok: true, release: 'r2' });
+    assert.equal(storage.objects.has('projects/old.jpg'), false);
+    assert.equal(database.db.select().from(mediaAssets).all().length, 0);
   });
 });
 
@@ -164,6 +203,8 @@ describe('the publications state', () => {
     assert.equal(state.latest?.status, 'queued');
     assert.equal(state.lastLive?.id, id);
     assert.ok(state.lastLive?.finishedAt);
+    // When the builder last asked for work: the back office tells a down one.
+    assert.ok(state.builderSeenAt);
   });
 
   it('asks for a new build after a failed one, from the admin only', async () => {
@@ -175,5 +216,14 @@ describe('the publications state', () => {
     const retried = await asAdmin({ method: 'POST', url: '/api/admin/publications' });
     assert.equal(retried.statusCode, 200, retried.body);
     assert.equal(retried.json<PublicationsState>().latest?.status, 'queued');
+  });
+});
+
+describe('a change outside a publish', () => {
+  it('asks for a rebuild where a builder runs, and for nothing elsewhere', () => {
+    siteChanged({ config: { BUILDER_TOKEN: '' }, db: database.db });
+    assert.equal(database.db.select().from(publications).all().length, 0);
+    siteChanged({ config: { BUILDER_TOKEN: TOKEN }, db: database.db });
+    assert.equal(database.db.select().from(publications).get()?.status, 'queued');
   });
 });

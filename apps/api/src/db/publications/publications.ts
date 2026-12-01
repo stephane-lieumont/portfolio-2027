@@ -1,11 +1,8 @@
-import type { BuildReport, Publication } from '@portfolio/shared-types/admin';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import type { BuildReport, Publication, PublicationsState } from '@portfolio/shared-types/admin';
+import { and, desc, eq } from 'drizzle-orm';
 
 import type { Db } from '../open-database.ts';
 import { publications } from '../schema.ts';
-
-/** A build still running after this has died with its container: the next one may start. */
-export const BUILD_TIMEOUT_MS = 20 * 60 * 1000;
 
 /** The end of a failed build's output: what the back office shows. */
 const LOG_TAIL = 4000;
@@ -34,23 +31,29 @@ export function requestBuild(db: Db, now: number): void {
 }
 
 /**
- * The builder's next job: the waiting request, unless a build is running.
- * One that ran past the timeout is marked failed first.
+ * Something the public site shows changed (a publish, a tool, a text
+ * alternative): the site is rebuilt. Without a builder (development, tests),
+ * the pages change at the next deploy.
+ */
+export function siteChanged(app: { config: { BUILDER_TOKEN: string }; db: Db }): void {
+  if (app.config.BUILDER_TOKEN) requestBuild(app.db, Date.now());
+}
+
+/**
+ * The builder's next job: the waiting request. There is one builder, and it
+ * asks only when it is idle, so a build still marked running died with it
+ * (a restart, a kill): it is marked failed first.
  */
 export function claimBuild(db: Db, now: number): number | null {
   return db.transaction((tx) => {
     tx.update(publications)
-      .set({ status: 'failed', finishedAt: now, log: 'The build did not report back in time.' })
-      .where(
-        and(
-          eq(publications.status, 'building'),
-          lt(publications.startedAt, now - BUILD_TIMEOUT_MS),
-        ),
-      )
+      .set({
+        status: 'failed',
+        finishedAt: now,
+        log: 'The build was interrupted: the builder restarted before it ended.',
+      })
+      .where(eq(publications.status, 'building'))
       .run();
-    if (tx.select().from(publications).where(eq(publications.status, 'building')).get()) {
-      return null;
-    }
     const waiting = tx.select().from(publications).where(eq(publications.status, 'queued')).get();
     if (!waiting) return null;
     tx.update(publications)
@@ -76,10 +79,7 @@ export function reportBuild(db: Db, report: BuildReport, now: number): boolean {
   return done.changes === 1;
 }
 
-export function publicationsState(db: Db): {
-  latest: Publication | null;
-  lastLive: Publication | null;
-} {
+export function publicationsState(db: Db, builderSeenAt: number | null = null): PublicationsState {
   const latest = db.select().from(publications).orderBy(desc(publications.id)).get();
   const lastLive = db
     .select()
@@ -90,5 +90,6 @@ export function publicationsState(db: Db): {
   return {
     latest: latest ? publicationOf(latest) : null,
     lastLive: lastLive ? publicationOf(lastLive) : null,
+    builderSeenAt: iso(builderSeenAt),
   };
 }

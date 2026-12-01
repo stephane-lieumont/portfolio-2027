@@ -359,7 +359,7 @@ export class AdminContentStore {
         await firstValueFrom(this.http.get<PublicationsState>(`${this.api}/admin/publications`)),
       );
     } catch {
-      return;
+      // A blip: what was under way still is, so it is asked again.
     }
     const status = this.publications()?.latest?.status;
     if (status === 'queued' || status === 'building') {

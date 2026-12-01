@@ -47,6 +47,7 @@ import {
 } from '@features/admin/utils/page-form/page-form';
 
 const DEV = SECTIONS.dev[SITE_LOCALE];
+const BUILDER_SILENT_MS = 60_000;
 const CGI = SECTIONS.cgi[SITE_LOCALE];
 
 /** A work's name in the admin, whatever is filled yet. */
@@ -146,7 +147,17 @@ export class AdminChromeComponent {
   });
   /** Where the public site stands after « Publier le site » (ADR-0025). */
   protected readonly siteLine = computed(() => {
-    const latest = this.store.publications()?.latest;
+    const state = this.store.publications();
+    const latest = state?.latest;
+    // The builder asks every 5 s: a request it has not taken for a minute is stuck.
+    const seen = state?.builderSeenAt ? Date.parse(state.builderSeenAt) : 0;
+    if (latest?.status === 'queued' && Date.now() - seen > BUILDER_SILENT_MS) {
+      return {
+        text: 'Mise en ligne bloquée',
+        title: 'Le builder ne répond plus : le site public n’a pas changé',
+        failed: true,
+      };
+    }
     switch (latest?.status) {
       case 'queued':
       case 'building':

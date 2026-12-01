@@ -22,19 +22,31 @@ if [ "$(cat "$SITE/image-release" 2>/dev/null)" != "$SITE_RELEASE" ] || [ ! -e "
   echo "site-start: serving $IMAGE_RELEASE"
 fi
 
+# Never exits: a failed step is logged and tried again the next second,
+# since every later publish waits on this loop.
 watch_csp() {
-  applied=$(sha256sum "$SITE/csp.conf" | cut -d' ' -f1)
-  echo "$applied" > "$SITE/csp.applied"
-  while sleep 1; do
-    current=$(sha256sum "$SITE/csp.conf" | cut -d' ' -f1)
-    [ "$current" = "$applied" ] && continue
-    if nginx -t -q && nginx -s reload; then
-      # The signal returns at once; the new workers take a moment to start.
-      sleep 1
-      applied=$current
-      echo "$applied" > "$SITE/csp.applied"
-      echo "site-start: inline-script hashes reloaded"
+  set +e
+  applied=""
+  refused=""
+  while :; do
+    current=$(sha256sum "$SITE/csp.conf" 2>/dev/null | cut -d' ' -f1)
+    if [ -n "$current" ] && [ "$current" != "$applied" ] && [ "$current" != "$refused" ]; then
+      if [ -z "$applied" ] || { nginx -t -q && nginx -s reload; }; then
+        # The signal returns at once; the new workers take a moment to start.
+        [ -n "$applied" ] && sleep 1
+        if echo "$current" > "$SITE/csp.applied"; then
+          [ -n "$applied" ] && echo "site-start: inline-script hashes reloaded"
+          applied=$current
+        else
+          echo "site-start: could not write csp.applied" >&2
+        fi
+      else
+        # Tried again only once the builder writes another csp.conf.
+        refused=$current
+        echo "site-start: nginx refused the new csp.conf" >&2
+      fi
     fi
+    sleep 1
   done
 }
 watch_csp &

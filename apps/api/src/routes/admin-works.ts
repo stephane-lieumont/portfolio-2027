@@ -33,7 +33,7 @@ import { loadReferences } from '../db/load-references.ts';
 import { listAdminMedia } from '../db/media/admin-media.ts';
 import { pruneMedia } from '../db/media/prune-media.ts';
 import { type UploadMove, altIssues, copyUploads } from '../db/media/publish-uploads.ts';
-import { requestBuild } from '../db/publications/publications.ts';
+import { siteChanged } from '../db/publications/publications.ts';
 import { pageIssues, pagesPreview, publishPage, publishedPage } from '../db/pages/pages.ts';
 import {
   mediaAssets,
@@ -548,17 +548,18 @@ export default async function adminWorkRoutes(app: FastifyInstance): Promise<voi
     // What moved leaves `pending/`; a copy whose work stayed a draft goes;
     // and every image nothing uses any more, its row and its files.
     const left = [...moves.values()].flat().filter((move) => !moved.includes(move));
+    // With a builder, an image the live pages still use waits for the
+    // rebuild that drops them (routes/publications.ts); without one, the
+    // pages change at the next deploy and it goes now.
+    const builder = app.config.BUILDER_TOKEN !== '';
     await app.storage
       .remove([
         ...moved.flatMap((move) => move.from),
         ...left.flatMap((move) => move.copies),
-        ...pruneMedia(app.db, Date.now()),
+        ...(builder ? [] : pruneMedia(app.db, Date.now())),
       ])
       .catch((error: unknown) => app.log.warn({ error }, 'publish: files left behind'));
-    // No builder (development, tests): the site changes at the next deploy.
-    if (app.config.BUILDER_TOKEN && published.length + publishedPages.length > 0) {
-      requestBuild(app.db, Date.now());
-    }
+    if (published.length + publishedPages.length > 0) siteChanged(app);
     return { published, blocked, publishedPages, blockedPages };
   });
 }

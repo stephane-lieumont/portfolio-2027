@@ -23,7 +23,7 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mergeCspConfs } from './csp-hashes.mjs';
@@ -58,6 +58,35 @@ async function writeAtomically(path, content) {
   await rename(`${path}.tmp`, path);
 }
 
+/** A bundle file named by its content's hash: the same name is the same file. */
+export const HASHED_ASSET = /^(chunk|main|polyfills|styles)-[\w-]{8}\.(js|css)$/;
+
+/** The hashed bundle files of a browser tree, relative to it. */
+async function hashedAssets(browser) {
+  const files = await readdir(browser, { recursive: true }).catch(() => []);
+  return files.filter((file) => HASHED_ASSET.test(basename(file)));
+}
+
+/**
+ * A tab opened before the swap still asks for its own lazy chunks: the new
+ * release carries the files the served release's own build made
+ * (`assets.txt`; a tag's release has none and carries only its own). Only one
+ * generation back, so they do not pile up.
+ */
+async function keepServedAssets(site, browser) {
+  const served = join(site, 'current');
+  const listed = await readFile(join(served, 'assets.txt'), 'utf8').catch(() => null);
+  const files = listed
+    ? listed.split('\n').filter(Boolean)
+    : await hashedAssets(join(served, 'browser'));
+  for (const file of files) {
+    await cp(join(served, 'browser', file), join(browser, file), {
+      force: false,
+      errorOnExist: false,
+    }).catch(() => {});
+  }
+}
+
 /** Copies a build's output into the volume as a new release, not yet served. */
 export async function installRelease(site, dist, name) {
   const release = join(site, 'releases', name);
@@ -65,6 +94,9 @@ export async function installRelease(site, dist, name) {
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
   await cp(join(dist, 'browser'), join(staging, 'browser'), { recursive: true });
+  const own = await hashedAssets(join(staging, 'browser'));
+  await writeFile(join(staging, 'assets.txt'), `${own.join('\n')}\n`);
+  await keepServedAssets(site, join(staging, 'browser'));
   await cp(join(dist, 'nginx', 'csp-inline-scripts.conf'), join(staging, 'csp.conf'));
   await rename(staging, release);
   return release;
@@ -92,10 +124,17 @@ export async function activateRelease(site, name, wait = waitApplied) {
   await wait(site, next).catch(() => {});
 }
 
-/** Keeps the newest releases for a rollback, and never the one being served. */
+/**
+ * Keeps the newest releases for a rollback, and never the one being served.
+ * A staging copy a killed builder left behind goes too.
+ */
 export async function pruneReleases(site, keep = KEPT_RELEASES) {
   const releases = join(site, 'releases');
-  const names = (await readdir(releases)).filter((name) => !name.startsWith('.'));
+  const all = await readdir(releases);
+  for (const name of all.filter((entry) => entry.startsWith('.'))) {
+    await rm(join(releases, name), { recursive: true, force: true });
+  }
+  const names = all.filter((name) => !name.startsWith('.'));
   const dated = await Promise.all(
     names.map(async (name) => ({ name, at: (await stat(join(releases, name))).mtimeMs })),
   );
@@ -116,7 +155,16 @@ function build(env) {
     // builder image needs no package manager of its own for it.
     const child = spawn('nice', ['-n', '19', 'npm', 'run', '--silent', 'build'], {
       cwd: WEB,
-      env: { ...process.env, ...env, CONTENT_API_REQUIRED: '1', NG_BUILD_MAX_WORKERS: '1' },
+      // Without the token: a build that prints its environment must not put
+      // it in the log the back office shows.
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => key !== 'BUILDER_TOKEN'),
+        ),
+        ...env,
+        CONTENT_API_REQUIRED: '1',
+        NG_BUILD_MAX_WORKERS: '1',
+      },
     });
     const keep = (chunk) => {
       output = (output + chunk.toString()).slice(-LOG_TAIL);
@@ -165,7 +213,6 @@ async function main() {
       try {
         await installRelease(site, join(WEB, 'dist', 'web'), name);
         await activateRelease(site, name);
-        await pruneReleases(site);
         report = { id, ok: true, release: name };
       } catch (error) {
         report = { id, ok: false, log: `${result.log}\n${error.message}`.slice(-LOG_TAIL) };
@@ -173,6 +220,10 @@ async function main() {
     } else {
       report = { id, ok: false, log: result.log };
     }
+    // Cleaning up never changes what is live, nor what the report says.
+    await pruneReleases(site).catch((error) =>
+      console.error(`builder: could not prune releases: ${error.message}`),
+    );
     console.log(`builder: publication ${id} ${report.ok ? `live as ${name}` : 'failed'}`);
     await call('/api/builder/result', report).catch((error) =>
       console.error(`builder: could not report publication ${id}: ${error.message}`),
