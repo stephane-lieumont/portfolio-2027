@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-01 (V1.2.0 live: rebuild on publish). Describes `main` (shell, world pages, contact, the
+Last updated 2026-12-02 (v1.2.2 live: rebuild on publish, sitemap dates). Describes `main` (shell, world pages, contact, the
 pointer's « fil », the project page, the 404 and the bilingual site's first
 PR, ADR-0017) with `feat/i18n-content` (its second PR, the content in both
 languages), `refactor/app-architecture` (the app's layering, ADR-0018) and
@@ -175,6 +175,10 @@ _Tests:_
 _Deployment:_
 
 - The deploy workflow pushes `portfolio-2027-builder:<tag>`.
+- **Sitemap dates (`v1.2.2`).** Each page's `lastmod` is the newest of what
+  it shows, from `/api/updates` (works) and the pages' own `updatedAt`, the
+  header's settings included. Since the build runs on every publish, a
+  build-day date would have marked every page as changed.
 - **Live since `v1.2.0` (2026-12-01)**, with Infra #13. The first deploy
   created the token and the volume, and installed the tag's pages. Its
   rebuild went live about 2 minutes later, and every inline script of the
